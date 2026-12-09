@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HMG Field Book</title>
+<meta name="claude:search" content="HMG Field Book: a shared companion app for the All The Mods 10 Minecraft modpack, built from the pack's own files. Players search every item, open its recipes and uses like JEI, plan crafting trees down to raw materials, read the full quest book with its quest descriptions, browse Mystical Agriculture crops, write and share Super Factory Manager scripts, share Copy Paste Gadget templates with 3D previews and material lists, and tick off progress that syncs with friends and the game. Dark deepslate look with pixel item icons, like an in-game recipe viewer and quest book.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a field book kept by a survival team: warm, nerdy, game-native
+   IDEA: JEI + the quest book, outside the game: every slot is clickable, every item leads somewhere
+   PICTURE: real item sprites in inventory-style slots, the quest map as glowing nodes
+   COLOUR and TYPE: deepslate ground, essence hues as accents; Pixelify Sans titles, Rubik body
+   LAYOUT: top bar (search, name, world, sync), tab strip, one working view; side panel for details */
+:root{color-scheme:light dark;--bg:light-dark(#eceae4,#141318);--panel:light-dark(#fff,#1f1d25);--panel2:light-dark(#f3f1ec,#29272f);--ink:light-dark(#18171c,#ecebf1);--mute:light-dark(#5d5a66,#a3a0ae);--line:light-dark(#d6d3cc,#37343f);
+--t1:#8aa61a;--t2:#1fa34a;--t3:#e0731c;--t4:#2b8fe0;--t5:#d6312b;--t6:#9a45e0;--ok:#3fbf5f;--acc:#2b8fe0;--slot:#8b8b8b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans",Rubik,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(24px,3vw,34px)}h2{font-size:clamp(22px,2.6vw,30px)}h3{font-size:19px}
+a{color:var(--acc)}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px max(3vw,14px);background:linear-gradient(180deg,#0c0b10,#1c1a22);color:#ecebf1;border-bottom:3px solid #000}
+.top .sub{margin:2px 0 0;color:#a3a0ae;font-size:13px}
+.who{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.who label{display:grid;font-size:12px;color:#a3a0ae;gap:2px}
+input,select,button,textarea{font:inherit;font-size:16px;border-radius:6px}
+input,select,textarea{min-height:42px;padding:8px 10px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.top input{background:#29272f;color:#ecebf1;border-color:#3a3743;width:130px}
+.top #gsearch{width:min(320px,70vw)}
+button{min-height:42px;padding:8px 14px;border:2px solid #000;background:var(--panel2);color:var(--ink);cursor:pointer;font-weight:500}
+button.pri{background:var(--acc);color:#fff}button.sm{min-height:32px;padding:3px 10px;font-size:14px}
+button:hover{filter:brightness(1.08)}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:99px;background:#29272f;color:#cfcdd8;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#888}.pill.on i{background:var(--ok)}.pill.off i{background:#e0a21c}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px max(3vw,14px) 0;border-bottom:2px solid var(--line)}
+nav a{flex:none;padding:9px 15px;text-decoration:none;color:var(--mute);font-weight:600;border-radius:8px 8px 0 0}
+nav a[aria-current]{background:var(--panel);color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
+main{padding:20px max(3vw,14px) 60px;max-width:1400px;margin:auto}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:16px}
+.lede{color:var(--mute);margin:6px 0 16px;max-width:72ch}
+.sm{font-size:13px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.tools input[type=search]{flex:1 1 240px}
+/* icons */
+.ic{display:inline-block;width:32px;height:32px;flex:none;image-rendering:pixelated;background-repeat:no-repeat;background-size:2048px auto;vertical-align:middle}
+.ic.big{width:64px;height:64px;background-size:4096px auto}
+.ic.none{background:var(--panel2);border-radius:6px;display:inline-grid;place-items:center;font:700 13px Rubik;color:var(--mute)}
+.ic.fl{border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+/* item grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px}
+.cell{display:grid;place-items:center;height:52px;background:var(--panel2);border:2px solid transparent;border-radius:6px;cursor:pointer;padding:0}
+.cell:hover{border-color:var(--acc)}
+.list .cell{height:auto;display:flex;gap:10px;justify-content:flex-start;padding:6px 10px;text-align:left}
+/* recipe slots */
+.slot{position:relative;width:44px;height:44px;background:#373737;border:2px solid;border-color:#1e1e1e #6a6a6a #6a6a6a #1e1e1e;display:grid;place-items:center;cursor:pointer;padding:0;border-radius:0;min-height:0}
+.slot.e{cursor:default}
+.slot b{position:absolute;right:1px;bottom:-1px;font:700 13px Rubik;color:#fff;text-shadow:1px 1px 0 #000,-1px 0 #000}
+.slot u{position:absolute;left:1px;top:0;font:700 10px Rubik;color:#ffd35a;text-decoration:none;text-shadow:1px 1px 0 #000}
+.slot.tag::after{content:"#";position:absolute;left:2px;top:-2px;font:700 11px Rubik;color:#7fd3ff;text-shadow:1px 1px 0 #000}
+.rgrid{display:grid;gap:0;width:max-content;padding:6px;background:var(--slot);border:3px solid #000;border-radius:4px}
+.rec{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:12px;background:var(--panel2);border:2px solid var(--line);border-radius:10px}
+.rec .ins,.rec .outs{display:flex;flex-wrap:wrap;gap:2px;max-width:360px;padding:6px;background:var(--slot);border:3px solid #000;border-radius:4px}
+.rec .arr{font:700 26px Rubik;color:var(--mute)}
+.rec .meta{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;font-size:13px;color:var(--mute)}
+.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 10px;border:2px solid var(--line);border-radius:99px;background:var(--panel2);color:var(--ink);font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--panel2))}
+.ihead{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.tabs2{display:flex;gap:6px;margin:12px 0}
+.kjs{font-size:11px;background:#e0a21c;color:#000;border-radius:4px;padding:0 5px;font-weight:600}
+/* planner */
+.tree ul{list-style:none;margin:0;padding-left:22px;border-left:1px dashed var(--line)}
+.tree>ul{padding-left:0;border:0}
+.tree li{margin:3px 0}
+.node{display:inline-flex;gap:8px;align-items:center;padding:3px 8px 3px 3px;border-radius:8px;background:var(--panel2);flex-wrap:wrap}
+.node .q{font-weight:600;font-variant-numeric:tabular-nums}
+.node select{min-height:30px;padding:2px 6px;font-size:13px;max-width:240px}
+.node.leaf{background:color-mix(in srgb,var(--t1) 20%,var(--panel2))}
+.tot{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:6px}
+.tot label{display:flex;gap:8px;align-items:center;padding:6px 8px;background:var(--panel2);border-radius:8px;cursor:pointer}
+.tot label.got{opacity:.55;text-decoration:line-through}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+/* quests */
+.qwrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px}
+@media(max-width:800px){.qwrap{grid-template-columns:minmax(0,1fr)}}
+.chlist{display:grid;gap:2px;max-height:75vh;overflow:auto;align-content:start}
+.chlist h4{margin:10px 0 2px;font-size:12px;color:var(--mute);font-weight:600}
+.chlist button{display:flex;gap:8px;align-items:center;justify-content:flex-start;text-align:left;border:0;background:none;min-height:36px;padding:3px 6px;font-size:14px}
+.chlist button[aria-current]{background:var(--panel2);box-shadow:inset 3px 0 0 var(--acc)}
+.chlist .pc{margin-left:auto;font-size:12px;color:var(--mute)}
+.qmap{position:relative;overflow:auto;height:70vh;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--panel2) 70%,transparent),var(--panel));border:2px solid var(--line);border-radius:12px}
+.qmap svg{position:absolute;left:0;top:0;pointer-events:none}
+.qmap{cursor:grab;touch-action:none;user-select:none}.qmap.drag{cursor:grabbing}
+.qmapwrap{position:relative}
+.qzbar{position:absolute;z-index:2;right:12px;top:10px;display:flex;gap:6px;align-items:center;padding:4px 6px;background:color-mix(in srgb,var(--panel) 90%,transparent);border:2px solid var(--line);border-radius:10px;font-size:13px;font-variant-numeric:tabular-nums}
+.qzbar button{min-width:36px}
+#syncbox summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.fig{position:relative}
+.ed{position:relative;height:min(60vh,560px);border:2px solid #000;border-radius:8px;background:#141318;overflow:hidden}
+.ed pre,.ed textarea{position:absolute;inset:0;margin:0;padding:12px 14px;font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;tab-size:4;border:0;border-radius:0;min-height:0}
+.ed pre{color:#d8d6e2;pointer-events:none}
+.ed textarea{background:transparent;color:transparent;caret-color:#fff;resize:none;width:100%;height:100%}
+.ed textarea::selection{background:#2b8fe066;color:transparent}
+.pill.craft{background:#1f6f3a;color:#fff}.pill.proc{background:#7a4a10;color:#fff}.pill.smith,.pill.stone{background:#3a3f8a;color:#fff}
+.patcard{display:grid;gap:4px;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--panel)}.patcard.enc{border-color:var(--ok);opacity:.8}
+.ichip{min-height:30px;padding:2px 8px 2px 2px;font-size:14px;vertical-align:middle;margin:1px 0}
+.aeg p{max-width:80ch;margin:8px 0}
+.catpick{display:flex;flex-wrap:wrap;gap:6px}
+.catbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:3px 12px 3px 4px;border:2px solid color-mix(in srgb,var(--c) 55%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--c) 10%,var(--panel));color:var(--ink);font-size:14px;font-weight:600}
+.catbtn[aria-pressed=true]{background:var(--c);color:#fff;border-color:#000;box-shadow:0 0 14px color-mix(in srgb,var(--c) 60%,transparent)}
+.catbadge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 2px;border-radius:999px;background:var(--c);color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.ttag{display:inline-flex;align-items:center;min-height:28px;padding:2px 10px;border-radius:999px;border:1.5px solid hsl(var(--h) 70% 45%);background:hsl(var(--h) 80% 50% / .14);color:light-dark(hsl(var(--h) 70% 28%),hsl(var(--h) 85% 75%));font:600 13px Rubik,sans-serif;cursor:pointer}
+.ttag[aria-pressed=true]{background:hsl(var(--h) 75% 45%);color:#fff}
+span.ttag{cursor:default;min-height:22px;padding:0 8px;font-size:12px}
+.sgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
+.scard{display:grid;gap:6px;justify-items:start;text-align:left;padding:12px;border:2px solid var(--line);border-top:5px solid var(--c);border-radius:12px;background:var(--panel);color:var(--ink)}
+.scard[aria-current=true]{outline:3px solid var(--c)}
+.scard b{font-size:16px}
+.schemview{border-top:5px solid var(--c)}
+.rnote{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+.heat{display:inline-block;padding:1px 8px;border-radius:999px;background:#f97316;color:#fff;font:600 12px Rubik}.heat.sup{background:#38bdf8}
+.build p{max-width:72ch}
+.credit{text-align:center;padding:24px 16px 40px;color:var(--mute);font-size:13px;border-top:2px solid var(--line)}
+.aibox{margin-top:14px;background:var(--panel2)}
+.ailog{display:grid;gap:8px;max-height:460px;overflow:auto;margin-top:8px}
+.aimsg{padding:10px 12px;border-radius:10px;line-height:1.5;font-size:15px;max-width:100%}
+.aimsg.me{background:var(--acc);color:#fff;justify-self:end;max-width:85%}
+.aimsg.ai{background:var(--panel);border:2px solid var(--line)}
+.aicode{margin:8px 0}.aicode pre{background:#141318;color:#d8d6e2;padding:10px;border-radius:8px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace;margin:0 0 6px}
+.hk{color:#ff9e3d;font-weight:700}.hs{color:#9be37a}.hn{color:#7fd3ff}.hc{color:#7d7a8c;font-style:italic}.hr{color:#e58aff}.hl{color:#f4e27a}
+.qn{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:10px;border:3px solid #555;background:#26242c;display:grid;place-items:center;padding:0;min-height:0}
+.qn.round{border-radius:50%}.qn.opt{border-style:dashed}
+.qn.av{border-color:#f0c23a;box-shadow:0 0 12px #f0c23a80}.qn.dn{border-color:var(--ok);background:#173a22}.qn.lk{opacity:.5}
+.qn.sel{outline:3px solid #fff}
+.qpanel{margin-top:12px}
+.qdesc{margin:10px 0;padding:12px 14px;background:var(--panel2);border-radius:8px;max-width:72ch;line-height:1.6;max-height:70vh;overflow:auto}
+.qimg{display:block;margin:8px 0;border-radius:6px}.qimg.c{margin-inline:auto}
+.qpic{position:absolute;pointer-events:none;max-width:none}
+.seedp{margin:4px 0 18px;border-color:var(--c)}
+/* MA */
+.ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:8px 0 16px}
+@media(max-width:700px){.ladder{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tier{position:relative;text-align:left;padding:10px;border:3px solid #000;border-radius:10px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 85%,#fff),color-mix(in srgb,var(--c) 65%,#000));color:#fff;display:grid;gap:4px;box-shadow:0 5px 0 #000;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.tier b{font-family:"Pixelify Sans";font-size:clamp(14px,1.5vw,19px);overflow-wrap:anywhere}
+.tier[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:3px}
+.crop{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:3px 10px 3px 4px;border:2px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font-size:14px;cursor:pointer}
+.crop.have{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--panel2))}
+.crop.off{opacity:.45}
+.tierhead{display:flex;align-items:baseline;gap:10px;justify-content:space-between;border-bottom:3px solid var(--c);padding-bottom:4px;margin-top:14px}
+/* misc */
+.bar{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}.bar i{display:block;height:100%;background:var(--ok)}
+.feed{list-style:none;margin:0;padding:0;font-size:14px}.feed li{padding:7px 0;border-bottom:1px solid var(--line)}.feed span{color:var(--mute);display:block;font-size:12px}
+.goal{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.goal input[type=checkbox],.chk input{width:22px;height:22px;min-height:0;accent-color:var(--ok);flex:none}
+.goal .t{flex:1}.goal.dn .t{text-decoration:line-through;color:var(--mute)}
+.chk{display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer}
+.empty{color:var(--mute);font-style:italic}
+.loading{display:grid;place-items:center;min-height:50vh;text-align:center;gap:10px}
+.tip{position:fixed;z-index:9;pointer-events:none;background:#100f14;color:#fff;border:2px solid #2a0f5a;border-radius:4px;padding:4px 8px;font-size:14px;max-width:320px;display:none}
+.tip small{display:block;color:#8a87ff;font-style:italic}
+.tag{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);padding:1px 6px;border-radius:4px}
+@media(prefers-reduced-motion:no-preference){.cell,.qn{transition:transform .12s}.cell:hover,.qn:hover{transform:scale(1.08)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>HMG Field Book</h1><p class="sub" id="stats">Built from your All the Mods 10 instance</p></div>
+  <input id="gsearch" type="search" placeholder="Search 80k items… (@mod, #tag)" aria-label="Search items">
+  <div class="who">
+    <label>Your name<input id="nick" maxlength="20" placeholder="Steve" autocomplete="nickname"></label>
+    <label>World code<input id="world" maxlength="24" placeholder="main"></label>
+    <span id="sync" class="pill off"><i></i><span>This device only</span></span>
+  </div>
+</header>
+<nav id="tabs"><a href="#items">Items</a><a href="#planner">Crafting planner</a><a href="#quests">Quest book</a><a href="#mystical">Mystical Agriculture</a><a href="#ae2">AE2</a><a href="#create">Create</a><a href="#sfm">SFM scripts</a><a href="#schematics">Schematics</a><a href="#team">Team</a></nav>
+<main id="view"><div class="loading"><h2>Loading the pack…</h2><p class="sm" id="prog">Starting</p><div class="bar" style="width:260px"><i id="progbar" style="width:2%"></i></div></div></main>
+<footer class="credit"><b>HMG Field Book</b> · made by HMG · built from the All the Mods 10 pack files · not affiliated with the ATM team or Mojang</footer>
+<div class="tip" id="tip"></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const lsj = (k,d) => { try { return JSON.parse(ls.get(k,'')) ?? d } catch { return d } };
+const ago = t => { const s=(Date.now()-t)/1000; return s<60?'just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':Math.floor(s/86400)+' d ago' };
+const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const docId = s => String(s).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,140);
+const fmt = n => n >= 1e6 ? (n/1e6).toFixed(n>=1e7?0:1)+'M' : n >= 10000 ? Math.round(n/1000)+'k' : Number.isInteger(n) ? n.toLocaleString() : (+n.toFixed(2)).toLocaleString();
+
+// ---------------- data
+let D, N = 0, Q = null;
+let made, used, tagMade, tagUsed, itemTags, idIdx, lower, typeRank;
+async function fetchJSON(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const total = +r.headers.get('content-length') || 0;
+  const rd = r.body.getReader(); const parts = []; let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length;
+    $('prog') && ($('prog').textContent = `${label}: ${(got/1e6).toFixed(1)} MB${total ? ' of ' + (total/1e6).toFixed(1) + ' MB' : ''}`);
+    $('progbar') && ($('progbar').style.width = (total ? 100*got/total : Math.min(95, got/1.4e5)) + '%'); }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+function index() {
+  N = D.items.length;
+  made = Array.from({length:N}, () => null); used = Array.from({length:N}, () => null);
+  tagMade = new Map(); tagUsed = new Map(); itemTags = Array.from({length:N}, () => null);
+  const push = (arr, i, r) => { (arr[i] || (arr[i] = [])).push(r) };
+  const pushT = (m, t, r) => { (m.get(t) || m.set(t, []).get(t)).push(r) };
+  D.recipes.forEach((r, ri) => {
+    for (const [slots, arr, tm] of [[r[2], made, tagMade], [r[3], used, tagUsed]]) {
+      const seen = new Set();
+      for (const s of slots) { if (!s) continue; const o = s[0];
+        for (const x of Array.isArray(o) ? o : [o]) { if (seen.has(x)) continue; seen.add(x);
+          if (typeof x === 'number') { if (x >= 0) push(arr, x, ri); else pushT(tm, -1 - x, ri); } } }
+    }
+  });
+  D.tags.forEach(([t, mem], ti) => mem.forEach(m => push(itemTags, m, ti)));
+  idIdx = new Map(); D.items.forEach((it, i) => idIdx.set((it[3] & 1 ? '~' : '') + it[0], i));
+  lower = D.items.map(it => (it[1] + ' ' + it[0]).toLowerCase());
+  const rank = t => /crafting_shaped$|crafting_shapeless$/.test(t) ? 0 : /:(smelting|blasting)$/.test(t) ? 1 : /stonecutting|mechanical_crafting/.test(t) ? 2 : /infusion|enriching|crushing|pressing|metal_press|compacting/.test(t) ? 3 : 4;
+  typeRank = D.types.map(t => rank(t[0]));
+}
+const UNC = /uncraft|_from_block|from_storage|unpack|_decompress|disassembl/;
+const rsc = ri => typeRank[D.recipes[ri][0]] + (UNC.test(D.recipes[ri][1]) ? 5 : 0);
+const recipesOf = (i, kind) => {
+  const s = new Set((kind === 'made' ? made : used)[i] || []);
+  for (const t of itemTags[i] || []) for (const r of (kind === 'made' ? tagMade : tagUsed).get(t) || []) s.add(r);
+  return [...s];
+};
+const modName = i => D.mods[D.items[i][2]][1];
+const isFluid = i => (D.items[i][3] & 1) === 1;
+const tagMembers = t => D.tags[t] ? D.tags[t][1] : [];
+const optItems = o => typeof o === 'number' ? (o >= 0 ? [o] : tagMembers(-1 - o)) : [];
+const slotItems = s => { const o = s[0]; const out = []; for (const x of Array.isArray(o) ? o : [o]) out.push(...optItems(x)); return [...new Set(out)] };
+const slotLabel = s => { const o = s[0]; const xs = Array.isArray(o) ? o : [o]; return xs.map(x => typeof x === 'string' ? '#' + x.slice(1) + ' (fluid)' : x < 0 ? '#' + D.tags[-1 - x][0] : D.items[x][1]).join(' / ') };
+
+// ---------------- icons
+function icon(i, big) {
+  if (i == null || i < 0 || !D.items[i]) return `<span class="ic none${big?' big':''}">?</span>`;
+  const sp = D.items[i][4], fl = isFluid(i);
+  if (sp == null || sp < 0) return `<span class="ic none${big?' big':''}${fl?' fl':''}">${esc(D.items[i][1][0] || '?')}</span>`;
+  const per = D.iconPer, sh = Math.floor(sp / (per*per)), k = sp % (per*per), z = big ? 64 : 32;
+  return `<span class="ic${big?' big':''}${fl?' fl':''}" style="background-image:url(icons${sh}.webp);background-position:-${(k%per)*z}px -${Math.floor(k/per)*z}px"></span>`;
+}
+function fluidTagIcon(name) { return `<span class="ic none fl" title="${esc(name)}">~</span>` }
+
+// ---------------- shared state (db or local)
+let db = null, online = false, marks = {}, goals = {}, projects = {}, unsubs = [];
+const nickEl = $('nick'), worldEl = $('world');
+nickEl.value = ls.get('atm10.nick', ''); worldEl.value = ls.get('atm10.world', 'main');
+const world = () => slugify(worldEl.value) || 'main';
+const me = () => nickEl.value.trim() || 'Someone';
+const HOSTED = !window.claude;  // opened on a normal web host: Claude-only features hide, progress saves in this browser
+function setSync(cls, txt) { const p = $('sync'); p.className = 'pill ' + cls; p.lastElementChild.textContent = txt }
+function loadLocal() { const o = lsj('atm10.local.' + world(), {}); marks = o.marks || {}; goals = o.goals || {}; projects = o.projects || {}; sfms = o.sfms || {}; schems = o.schems || {}; localParts = o.parts || {} }
+const saveLocal = () => { try { localStorage.setItem('atm10.local.' + world(), JSON.stringify({marks, goals, projects, sfms, schems, parts: localParts})) } catch (e) { alertMsg = 'This browser ran out of local storage: big schematics need the shared (signed-in) version.' } };
+let sfms = {}, schems = {}, localParts = {}, alertMsg = '';
+const isDone = id => !!marks[id]?.done;
+function write(col, id, rec) {
+  if (db && online) { const d = db.doc('worlds/' + world() + '/' + col + '/' + docId(id)); (rec ? d.set(rec) : d.delete()).catch(e => setSync('off', 'Not saved: ' + (e?.message || 'no permission'))) }
+  else saveLocal();
+}
+function mark(id, val, label) { const rec = {id, done: val, by: me(), at: Date.now(), label: label || ''}; marks[id] = rec; write('marks', id, rec); render() }
+function setGoal(id, rec) { if (rec) goals[id] = rec; else delete goals[id]; write('goals', id, rec); render() }
+let projTimer = null;
+function saveProject(p) { p.at = Date.now(); p.by = me(); projects[p.id] = p; clearTimeout(projTimer); projTimer = setTimeout(() => write('projects', p.id, JSON.parse(JSON.stringify(p))), 600) }
+function connect() {
+  unsubs.forEach(u => { try { u() } catch {} }); unsubs = []; online = false;
+  if (!db) { loadLocal(); render(); return }
+  marks = {}; goals = {}; projects = {}; sfms = {}; schems = {};
+  setSync('', 'Syncing “' + world() + '”…');
+  const w = world(), timer = setTimeout(() => { if (!online) setSync('off', 'Slow to connect') }, 10000);
+  const sub = (col, set) => unsubs.push(db.collection('worlds/' + w + '/' + col).onSnapshot(s => {
+    clearTimeout(timer); online = true; const m = {}; s.docs.forEach(d => { const v = d.data(); m[v.id || d.id] = v }); set(m); setSync('on', 'Shared · world “' + w + '”'); render() },
+    e => { clearTimeout(timer); setSync('off', 'Sync error: ' + (e?.message || '')) }));
+  sub('marks', m => marks = m); sub('goals', m => goals = m); sub('sfm', m => sfms = m); sub('schem', m => schems = m); sub('projects', m => { for (const k in m) if (!(projTimer && projects[k] && projects[k].at > m[k].at)) projects[k] = m[k]; for (const k in projects) if (!m[k]) delete projects[k] });
+}
+
+// ---------------- recipe rendering
+let cycTick = 0;
+function slotHtml(s, opts = {}) {
+  if (!s) return `<span class="slot e"></span>`;
+  const o = s[0]; const xs = Array.isArray(o) ? o : [o];
+  const n = s[1] ?? 1, ch = s[2];
+  if (typeof xs[0] === 'string') return `<span class="slot e" title="${esc(xs[0].slice(1))} fluid tag">${fluidTagIcon(xs[0].slice(1))}<b>${fmt(n)}</b></span>`;
+  const items = slotItems(s);
+  if (!items.length) return `<span class="slot e"></span>`;
+  const fl = isFluid(items[0]);
+  const cnt = fl ? `<b>${fmt(n)}${n >= 1000 ? '' : 'mB'}</b>` : n !== 1 ? `<b>${fmt(n)}</b>` : '';
+  const tagged = xs.some(x => typeof x === 'number' && x < 0) || items.length > 1;
+  return `<button class="slot${tagged ? ' tag' : ''}" data-go="${items[0]}" ${items.length > 1 ? `data-cyc="${items.slice(0, 60).join(',')}"` : ''} data-tip="${esc(slotLabel(s))}">${icon(items[0])}${cnt}${ch != null ? `<u>${Math.round(ch*100)}%</u>` : ''}</button>`;
+}
+function noteHtml(n) {
+  return String(n).split(' ').map(x => x === 'heated' ? '<span class="heat">Heated · Blaze Burner</span>' : x === 'superheated' ? '<span class="heat sup">Superheated · Blaze Cake</span>' : x.startsWith('loops:') ? `<span class="tag">${esc(x.slice(6))} loops</span>` : x.startsWith('steps:') ? `<span class="tag">Steps: ${esc(x.slice(6).split('>').join(' → '))}</span>` : '').join(' ');
+}
+function recipeHtml(ri, focus) {
+  const r = D.recipes[ri], [tname, tlabel] = D.types[r[0]], w = r[4];
+  const mod = D.mods.find(m => m[0] === tname.split(':')[0]);
+  let ins;
+  if (w) ins = `<div class="rgrid" style="grid-template-columns:repeat(${w},44px)">${r[3].map(s => slotHtml(s || null)).join('')}</div>`;
+  else if (/crafting_shapeless$/.test(tname)) ins = `<div class="rgrid" style="grid-template-columns:repeat(${Math.min(3, Math.max(1, r[3].length))},44px)">${r[3].map(s => slotHtml(s)).join('')}</div>`;
+  else ins = `<div class="ins">${r[3].map(s => slotHtml(s)).join('') || '<span class="sm" style="color:#fff;padding:4px">no item inputs</span>'}</div>`;
+  return `<div class="rec">${ins}<span class="arr">→</span><div class="outs">${r[2].map(s => slotHtml(s)).join('')}</div>
+    ${r[6] ? `<div class="rnote">${noteHtml(r[6])}</div>` : ''}<div class="meta"><span>${esc(mod ? mod[1] : tname.split(':')[0])} · ${esc(tlabel)}${r[5] === 1 ? ' <span class="kjs" title="Added or changed by ATM10 scripts">ATM10</span>' : r[5] === 2 ? ' <span class="kjs" style="background:#7fd3ff" title="Built by the mod while the game runs; shown in its standard pattern">standard pattern</span>' : ''}</span><span title="Recipe id">${esc(r[1])}</span></div></div>`;
+}
+
+// ---------------- views
+let view = '', args = '', recenter = false;
+let q = ls.get('atm10.q', ''), modFilter = ls.get('atm10.mod', ''), shown = 240, onlyRecipes = ls.get('atm10.onlyr', '1') === '1';
+function searchItems(query) {
+  const res = []; let ql = query.trim().toLowerCase();
+  let mod = null, tag = null;
+  ql = ql.replace(/@(\S+)/, (_, m) => { mod = m; return '' }).replace(/#(\S+)/, (_, t) => { tag = t; return '' }).trim();
+  const modIdx = modFilter ? D.mods.findIndex(m => m[0] === modFilter) : -1;
+  let tagSet = null;
+  if (tag) { tagSet = new Set(); D.tags.forEach(([t, mem]) => { if (t.includes(tag)) mem.forEach(m => tagSet.add(m)) }) }
+  const words = ql.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < N; i++) {
+    const it = D.items[i];
+    if (it[3] & 2) continue;
+    if (modIdx >= 0 && it[2] !== modIdx) continue;
+    if (mod && !D.mods[it[2]][0].includes(mod) && !D.mods[it[2]][1].toLowerCase().includes(mod)) continue;
+    if (tagSet && !tagSet.has(i)) continue;
+    if (onlyRecipes && !made[i] && !used[i] && !(itemTags[i] || []).some(t => tagUsed.has(t) || tagMade.has(t))) continue;
+    if (words.length && !words.every(wd => lower[i].includes(wd))) continue;
+    res.push(i);
+  }
+  if (words.length) { const w0 = words.join(' '); res.sort((a, b) => (D.items[a][1].toLowerCase().startsWith(w0) ? 0 : 1) - (D.items[b][1].toLowerCase().startsWith(w0) ? 0 : 1) || D.items[a][1].length - D.items[b][1].length) }
+  return res;
+}
+let lastRes = [];
+function vItems() {
+  lastRes = searchItems(q);
+  const mods = D.mods.map((m, i) => [m, i]).filter(([m]) => m[0] !== 'c').sort((a, b) => a[0][1].localeCompare(b[0][1]));
+  return `<h2>Every item in your pack</h2><p class="lede">${fmt(N)} items and fluids from ${D.mods.length} mods, with ${fmt(D.recipes.length)} recipes after ATM10's own changes. Click anything to see how it's made and what it's used in. Tip: type <span class="tag">@mekanism</span> or <span class="tag">#ingots</span> in the search.</p>
+  <div class="tools"><input type="search" id="q" value="${esc(q)}" placeholder="Search by name or id…" aria-label="Search items">
+  <select id="modf" aria-label="Mod"><option value="">All mods</option>${mods.map(([m]) => `<option value="${esc(m[0])}" ${m[0] === modFilter ? 'selected' : ''}>${esc(m[1])}</option>`).join('')}</select>
+  <label class="chk"><input type="checkbox" id="onlyr" ${onlyRecipes ? 'checked' : ''}> Only items with recipes</label></div>
+  <p class="sm" id="cnt">${fmt(lastRes.length)} items</p><div class="grid" id="igrid">${gridCells(0, shown)}</div><div id="more" style="height:40px"></div>`;
+}
+const gridCells = (a, b) => lastRes.slice(a, b).map(i => `<button class="cell" data-go="${i}" data-tip="${esc(D.items[i][1])}" data-tip2="${esc(modName(i))}">${icon(i)}</button>`).join('');
+
+let itab = 'made', itype = -1;
+function vItem(i) {
+  const it = D.items[i]; if (!it) return '<p>Unknown item.</p>';
+  const mk = recipesOf(i, 'made'), us = recipesOf(i, 'used');
+  const list = itab === 'made' ? mk : us;
+  const byType = new Map(); list.forEach(ri => { const t = D.recipes[ri][0]; byType.set(t, (byType.get(t) || 0) + 1) });
+  const types = [...byType].sort((a, b) => typeRank[a[0]] - typeRank[b[0]] || b[1] - a[1]);
+  const ft = itype >= 0 && byType.has(itype) ? itype : -1;
+  const rs = list.filter(ri => ft < 0 || D.recipes[ri][0] === ft).sort((a, b) => rsc(a) - rsc(b));
+  const tags = (itemTags[i] || []).map(t => D.tags[t][0]);
+  const bm = 'k_' + it[0];
+  return `<div class="ihead">${icon(i, true)}<div><h2>${esc(it[1])}</h2><p class="sm">${esc(it[0])} · ${esc(modName(i))}${isFluid(i) ? ' · fluid' : ''}</p></div>
+    <div class="row" style="margin-left:auto"><button class="pri" data-plan="${i}">Plan crafting tree</button><button data-bm="${i}" aria-pressed="${isDone(bm)}">${isDone(bm) ? '★ Bookmarked' : '☆ Bookmark for team'}</button><button onclick="history.back()">Back</button></div></div>
+  ${tags.length ? `<details><summary class="sm">${tags.length} tags</summary><p>${tags.map(t => `<a class="tag" href="#items" data-tagsearch="${esc(t)}">#${esc(t)}</a>`).join(' ')}</p></details>` : ''}
+  <div class="tabs2"><button data-itab="made" class="${itab === 'made' ? 'pri' : ''}">How to make (${mk.length})</button><button data-itab="used" class="${itab === 'used' ? 'pri' : ''}">Used in (${us.length})</button></div>
+  ${types.length > 1 ? `<div class="chips"><button class="chip" data-itype="-1" aria-pressed="${ft < 0}">All</button>${types.map(([t, c]) => `<button class="chip" data-itype="${t}" aria-pressed="${ft === t}">${esc(D.types[t][1])} <span class="sm">${c}</span></button>`).join('')}</div>` : ''}
+  <div class="recs">${rs.slice(0, 120).map(ri => recipeHtml(ri, i)).join('') || `<p class="empty">${itab === 'made' ? 'No recipe makes this. It comes from the world (mining, mobs, loot, farming) or from a mechanic the files don’t describe.' : 'Nothing uses this in a recipe.'}</p>`}</div>
+  ${rs.length > 120 ? `<p class="sm">Showing 120 of ${rs.length}. Filter by type above.</p>` : ''}`;
+}
+
+// ---------------- planner
+let curProj = ls.get('atm10.proj', '');
+const BASE_TAGS = ['c:ingots', 'c:gems', 'c:dusts', 'c:raw_materials', 'c:ores', 'minecraft:logs', 'c:stones', 'c:cobblestones', 'c:dyes', 'c:crops', 'c:seeds', 'c:glass_blocks', 'minecraft:planks', 'minecraft:sand', 'minecraft:wool', 'c:slime_balls', 'c:ender_pearls', 'c:string', 'c:leathers', 'c:feathers', 'c:bones', 'c:gunpowders', 'c:rods/blaze', 'c:nether_stars'];
+let baseDefault = null;
+function isBaseDefault(i) {
+  if (!baseDefault) { baseDefault = new Set(); D.tags.forEach(([t, mem]) => { if (BASE_TAGS.some(b => t === b || t.startsWith(b + '/'))) mem.forEach(m => baseDefault.add(m)) }) }
+  return baseDefault.has(i);
+}
+function newProject(target, qty) {
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const p = {id, name: target != null ? D.items[target][1] : 'New plan', targets: target != null ? [[D.items[target][0], qty || 1]] : [], choice: {}, base: {}, expand: {}, got: {}, by: me(), at: Date.now()};
+  projects[p.id] = p; curProj = p.id; ls.set('atm10.proj', p.id); saveProject(p); return p;
+}
+function pickRecipe(i, p, stack) {
+  const id = D.items[i][0];
+  const list = recipesOf(i, 'made');
+  if (!list.length) return null;
+  if (p.choice[id] != null) { const ri = list.find(r => D.recipes[r][1] === p.choice[id]); if (ri != null) return ri }
+  let best = null, bs = 1e9;
+  for (const ri of list) {
+    const r = D.recipes[ri];
+    const ins = r[3].filter(Boolean);
+    if (!ins.length) continue;
+    const tns = D.types[r[0]][0].split(':')[0], ins0 = id.split(':')[0];
+    let sc = typeRank[r[0]] * 10 + ins.length * 0.1 - (tns === ins0 && typeRank[r[0]] > 0 ? 25 : 0) + (r[5] ? -1 : 0);
+    for (const s of ins) { const its = slotItems(s); if (its.includes(i)) { sc += 1000; break } if (its.some(x => stack.has(x))) sc += 200;
+      if (its.length === 1 && (made[its[0]] || []).some(r2 => D.recipes[r2][3].some(s2 => s2 && slotItems(s2).includes(i)))) sc += 60 }
+    if (/recycl|salvag|disassembl|uncraft|unpack|crushing|macerat|pulveriz|smash|grind|milling|sag_mill/.test(D.types[r[0]][0] + r[1])) sc += 80;
+    if (sc < bs) { bs = sc; best = ri }
+  }
+  return bs >= 1000 ? null : best;
+}
+function pickOpt(s, p) {
+  const items = slotItems(s);
+  if (!items.length) return null;
+  const k = 'opt:' + JSON.stringify(s[0]);
+  if (p.choice[k] != null) { const j = idIdx.get(p.choice[k]); if (j != null && items.includes(j)) return j }
+  const mc = x => D.items[x][0].startsWith('minecraft:');
+  return items.find(x => mc(x) && isBaseDefault(x)) ?? items.find(x => isBaseDefault(x) && !(D.items[x][3] & 2)) ?? items.find(mc) ?? items.find(x => D.items[x][0].startsWith('alltheores:')) ?? items[0];
+}
+function plan(p) {
+  const totals = new Map(), steps = new Map(), tree = [];
+  const isBase = i => { const id = D.items[i][0]; if (p.expand[id]) return false; return !!p.base[id] || isFluid(i) || isBaseDefault(i) };
+  function expand(i, qty, stack, depth) {
+    const node = {i, qty, kids: [], ri: null};
+    if (depth > 24 || stack.has(i) || isBase(i)) { node.leaf = true; totals.set(i, (totals.get(i) || 0) + qty); return node }
+    const ri = pickRecipe(i, p, stack);
+    if (ri == null) { node.leaf = true; node.none = true; totals.set(i, (totals.get(i) || 0) + qty); return node }
+    const r = D.recipes[ri]; node.ri = ri;
+    let per = 0; for (const s of r[2]) if (s && slotItems(s).includes(i)) per += (s[1] ?? 1) * (s[2] ?? 1);
+    per = per || 1;
+    const crafts = Math.ceil(qty / per - 1e-9); node.crafts = crafts;
+    steps.set(ri, (steps.get(ri) || 0) + crafts);
+    stack.add(i);
+    const agg = new Map();
+    for (const s of r[3]) { if (!s) continue; const x = pickOpt(s, p); if (x == null) continue; agg.set(x, (agg.get(x) || 0) + (s[1] ?? 1) * crafts); node.optOf = node.optOf || new Map(); if (slotItems(s).length > 1) node.optOf.set(x, s) }
+    for (const [x, n] of agg) node.kids.push(expand(x, n, stack, depth + 1));
+    stack.delete(i);
+    return node;
+  }
+  for (const [id, n] of p.targets) { const i = idIdx.get(id) ?? idIdx.get('~' + id); if (i != null) tree.push(expand(i, n, new Set(), 0)) }
+  return {tree, totals, steps};
+}
+function nodeHtml(n, p, parentOpt) {
+  const it = D.items[n.i], id = it[0];
+  const qty = isFluid(n.i) ? fmt(n.qty) + ' mB' : '×' + fmt(n.qty);
+  let ctl = '';
+  const list = recipesOf(n.i, 'made');
+  if (!n.leaf && list.length > 1) ctl += `<select data-choose="${esc(id)}" aria-label="Recipe">${list.slice(0, 60).map(ri => `<option value="${esc(D.recipes[ri][1])}" ${ri === n.ri ? 'selected' : ''}>${esc(D.types[D.recipes[ri][0]][1])}: ${esc(D.recipes[ri][3].filter(Boolean).slice(0, 3).map(s => slotLabel(s)).join(', ')).slice(0, 70)}</option>`).join('')}</select>`;
+  if (parentOpt) { const its = slotItems(parentOpt); ctl += `<select data-opt='${esc(JSON.stringify(parentOpt[0]))}' aria-label="Which item">${its.slice(0, 50).map(x => `<option value="${esc(D.items[x][0])}" ${x === n.i ? 'selected' : ''}>${esc(D.items[x][1])}</option>`).join('')}</select>` }
+  if (n.leaf && list.length && !isFluid(n.i)) ctl += `<button class="sm" data-expand="${esc(id)}">Break down</button>`;
+  else if (!n.leaf) ctl += `<button class="sm" data-base="${esc(id)}">Treat as raw</button>`;
+  return `<li><span class="node${n.leaf ? ' leaf' : ''}"><button class="slot" data-go="${n.i}" data-tip="${esc(it[1])}">${icon(n.i)}</button><span class="q">${qty}</span> ${esc(it[1])}${n.crafts ? ` <span class="sm">(${fmt(n.crafts)} craft${n.crafts > 1 ? 's' : ''})</span>` : ''}${n.none ? ' <span class="sm">no recipe</span>' : ''} ${ctl}</span>${n.kids.length ? `<ul>${n.kids.map(k => nodeHtml(k, p, n.optOf?.get(k.i))).join('')}</ul>` : ''}</li>`;
+}
+function vPlanner() {
+  const ps = Object.values(projects).sort((a, b) => b.at - a.at);
+  let p = projects[curProj] || ps[0];
+  const head = `<h2>Crafting planner</h2><p class="lede">Pick what you want to build and it works out every step down to raw materials, using the pack's real recipes. Change any recipe or ingredient choice, mark things as raw or break them down further, and tick off materials as your team gathers them. Plans are shared with your world.</p>`;
+  const picker = `<div class="tools"><select id="projsel" aria-label="Plan">${ps.map(x => `<option value="${esc(x.id)}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} · ${esc(x.by)}</option>`).join('')}</select><button id="projnew">New plan</button>${p ? '<button id="projdel">Delete plan</button>' : ''}</div>`;
+  if (!p) return head + picker + `<p class="empty">No plans yet. Open any item and press “Plan crafting tree”, or start a new plan.</p>`;
+  const {tree, totals, steps} = plan(p);
+  const tot = [...totals].sort((a, b) => b[1] - a[1]);
+  const gotN = tot.filter(([i]) => p.got[D.items[i][0]]).length;
+  return head + picker + `<div class="card"><div class="tools"><input id="pname" value="${esc(p.name)}" aria-label="Plan name" style="flex:1 1 200px"><input id="addq" type="search" placeholder="Add an item to this plan…" list="addl" aria-label="Add item" style="flex:2 1 260px"><datalist id="addl"></datalist></div>
+  <div class="row">${p.targets.map(([id, n], k) => { const i = idIdx.get(id); return `<span class="node">${icon(i)} ${esc(i != null ? D.items[i][1] : id)} <input type="number" min="1" max="1000000" value="${n}" data-tq="${k}" style="width:100px" aria-label="Amount"> <button class="sm" data-trm="${k}">Remove</button></span>` }).join('') || '<span class="empty">Add something to build.</span>'}</div></div>
+  <div class="cols" style="margin-top:14px"><div class="card"><h3>Raw materials (${gotN}/${tot.length} gathered)</h3><div class="bar" style="margin:8px 0"><i style="width:${tot.length ? 100 * gotN / tot.length : 0}%"></i></div><div class="tot">${tot.map(([i, n]) => { const id = D.items[i][0], g = p.got[id]; return `<label class="${g ? 'got' : ''}"><input type="checkbox" data-got="${esc(id)}" ${g ? 'checked' : ''}>${icon(i)}<span><b>${isFluid(i) ? fmt(n) + ' mB' : fmt(n)}</b> ${esc(D.items[i][1])}${g ? `<br><span class="sm">${esc(g)}</span>` : ''}</span></label>` }).join('')}</div>
+  <h3 style="margin-top:16px">Crafting steps (${steps.size})</h3><ol class="sm">${[...steps].reverse().map(([ri, c]) => { const r = D.recipes[ri]; const o = r[2][0]; const oi = o ? slotItems(o)[0] : null; return `<li>${fmt(c)}× ${esc(D.types[r[0]][1])} → ${oi != null ? esc(D.items[oi][1]) : ''}</li>` }).join('')}</ol></div>
+  <div class="card tree"><h3>Tree</h3><ul>${tree.map(n => nodeHtml(n, p)).join('')}</ul></div></div>`;
+}
+
+// ---------------- quests
+let chap = ls.get('atm10.chap', ''), selQ = '';
+function vQuests() {
+  if (!Q) { loadQuests(); return `<h2>Quest book</h2><p class="sm">Loading quests…</p>` }
+  if (!Q.length) return `<h2>Quest book</h2><p class="empty">The quest book couldn’t load. Check your connection and reload the page.</p>`;
+  const c = Q.find(x => x.id === chap) || Q.find(x => /Chapter 1/.test(x.title)) || Q[0];
+  chap = c.id;
+  let lastG = null;
+  const list = Q.map(x => { const d = x.quests.filter(qq => isDone('q_' + qq.id)).length; const g = x.gtitle !== lastG ? `<h4>${esc(x.gtitle || 'General')}</h4>` : ''; lastG = x.gtitle;
+    return g + `<button data-chap="${esc(x.id)}" ${x.id === c.id ? 'aria-current="true"' : ''}>${icon(idIdx.get(x.icon))}<span>${esc(x.title)}</span><span class="pc">${d}/${x.quests.length}</span></button>` }).join('');
+  const qs = c.quests, byId = new Map(qs.map(x => [x.id, x]));
+  const pics = (c.pics || []).filter(pc => ATL[pc.f]);
+  const xs = qs.map(x => x.x).concat(pics.flatMap(pc => [pc.x - pc.w / 2, pc.x + pc.w / 2])), ys = qs.map(x => x.y).concat(pics.flatMap(pc => [pc.y - pc.h / 2, pc.y + pc.h / 2])), S = 56;
+  const minX = Math.min(...xs) - 1, minY = Math.min(...ys) - 1, Wd = (Math.max(...xs) - minX + 1) * S, Ht = (Math.max(...ys) - minY + 1) * S;
+  const P = x => [(x.x - minX) * S, (x.y - minY) * S];
+  const st = x => isDone('q_' + x.id) ? 'dn' : (x.deps || []).every(d => !byId.has(d) || isDone('q_' + d)) ? 'av' : 'lk';
+  const lines = qs.flatMap(x => (x.deps || []).filter(d => byId.has(d)).map(d => { const [a, b] = P(byId.get(d)), [c2, d2] = P(x); return `<line x1="${a}" y1="${b}" x2="${c2}" y2="${d2}" stroke="${isDone('q_' + d) ? '#3fbf5f' : '#6b6878'}" stroke-width="3"/>` })).join('');
+  const qname = x => x.title || (x.tasks[0]?.title) || (x.tasks[0]?.item && idIdx.has(x.tasks[0].item) ? D.items[idIdx.get(x.tasks[0].item)][1] : 'Quest');
+  const nodes = qs.map(x => { const [l, t] = P(x); const ic = idIdx.get(x.icon) ?? idIdx.get(x.tasks.find(tk => tk.item)?.item);
+    return `<button class="qn ${st(x)}${x.shape === 'circle' || x.shape === 'rsquare' ? ' round' : ''}${x.optional ? ' opt' : ''}${x.id === selQ ? ' sel' : ''}" style="left:${l}px;top:${t}px" data-quest="${esc(x.id)}" data-tip="${esc(qname(x))}" data-tip2="${esc(x.sub)}">${icon(ic)}</button>` }).join('');
+  const sq = byId.get(selQ);
+  const done = qs.filter(x => isDone('q_' + x.id)).length;
+  const panel = sq ? `<div class="card qpanel"><div class="row"><h3>${esc(qname(sq))}</h3>${sq.optional ? '<span class="sm">optional</span>' : ''}</div>${sq.sub ? `<p class="sm">${esc(sq.sub)}</p>` : ''}${sq.d ? `<div class="qdesc">${mcText(sq.d)}</div>` : ''}
+    <div class="row" style="margin:8px 0">${sq.tasks.map(tk => { const i = idIdx.get(tk.item); return tk.item ? `<span class="node"><button class="slot" data-go="${i ?? -1}" data-tip="${esc(i != null ? D.items[i][1] : tk.item)}">${icon(i)}${tk.count > 1 ? `<b>${fmt(tk.count)}</b>` : ''}</button>${esc(i != null ? D.items[i][1] : tk.item)}</span>` : `<span class="node" style="padding:6px 10px">${esc(tk.title || tk.type)} task</span>` }).join('')}</div>
+    <label class="chk"><input type="checkbox" data-qdone="${esc(sq.id)}" data-qlabel="${esc(qname(sq))}" ${isDone('q_' + sq.id) ? 'checked' : ''}> Our team has done this${isDone('q_' + sq.id) ? ` <span class="sm">· ${esc(marks['q_' + sq.id].by)}, ${ago(marks['q_' + sq.id].at)}</span>` : ''}</label></div>` : `<p class="sm qpanel">Click a quest to see its tasks and tick it off. Gold = ready to do, green = done, faded = locked.</p>`;
+  return `<h2>Quest book</h2><p class="lede">All ${Q.length} chapters of the ATM10 quest book, laid out like in game. Scroll to zoom, drag to move around. Ticks are shared with your team.</p>
+  ${syncCard()}
+  <div class="qwrap"><div class="card chlist">${list}</div><div><div class="row" style="justify-content:space-between"><h3>${esc(c.title)}</h3><span class="sm">${done}/${qs.length} done</span></div><div class="bar" style="margin:6px 0 10px"><i style="width:${100 * done / qs.length}%"></i></div>
+  <div class="qmapwrap"><div class="qzbar"><button class="sm" data-zoom="out" aria-label="Zoom out">−</button><span id="qzpct">${Math.round(qz * 100)}%</span><button class="sm" data-zoom="in" aria-label="Zoom in">+</button><button class="sm" data-zoom="fit">Fit</button></div>
+  <div class="qmap" id="qmap"><div id="qzoom" style="position:relative;width:${Wd * qz}px;height:${Ht * qz}px"><div id="qinner" data-w="${Wd}" data-h="${Ht}" style="position:absolute;left:0;top:0;width:${Wd}px;height:${Ht}px;transform:scale(${qz});transform-origin:0 0">${pics.map(pc => pic(pc.f, 'qpic', `left:${(pc.x - minX - pc.w / 2) * S}px;top:${(pc.y - minY - pc.h / 2) * S}px;width:${pc.w * S}px;height:${pc.h * S}px;transform:rotate(${+pc.r || 0}deg)`)).join('')}<svg width="${Wd}" height="${Ht}">${lines}</svg>${nodes}</div></div></div></div>${panel}</div></div>`;
+}
+
+// ---------------- quest map zoom + pan (wheel / pinch to zoom, drag to pan)
+let qz = +ls.get('atm10.qz', '1') || 1;
+function setZoom(nz, mx, my) {
+  const m = $('qmap'), inner = $('qinner'), box = $('qzoom'); if (!m || !inner) return;
+  nz = Math.max(0.15, Math.min(3, nz));
+  if (mx == null) { mx = m.clientWidth / 2; my = m.clientHeight / 2 }
+  const cx = (m.scrollLeft + mx) / qz, cy = (m.scrollTop + my) / qz;
+  qz = nz; ls.set('atm10.qz', String(qz));
+  inner.style.transform = `scale(${qz})`;
+  box.style.width = (+inner.dataset.w * qz) + 'px'; box.style.height = (+inner.dataset.h * qz) + 'px';
+  m.scrollLeft = cx * qz - mx; m.scrollTop = cy * qz - my;
+  $('qzpct').textContent = Math.round(qz * 100) + '%';
+}
+let dragMoved = false;
+function bindMap() {
+  const m = $('qmap'); if (!m) return;
+  m.addEventListener('wheel', e => { e.preventDefault(); const r = m.getBoundingClientRect(); setZoom(qz * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top) }, {passive: false});
+  const pts = new Map(); let start = null, pinch = null;
+  m.addEventListener('pointerdown', e => { pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); dragMoved = false;
+    if (pts.size === 1) start = {x: e.clientX, y: e.clientY, sl: m.scrollLeft, st: m.scrollTop};
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), z: qz} } });
+  m.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const r = m.getBoundingClientRect(); setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); dragMoved = true; return }
+    if (start) { const dx = e.clientX - start.x, dy = e.clientY - start.y; if (Math.abs(dx) + Math.abs(dy) > 5) { dragMoved = true; m.classList.add('drag'); if (!m.hasPointerCapture(e.pointerId)) m.setPointerCapture(e.pointerId) } if (dragMoved) { m.scrollLeft = start.sl - dx; m.scrollTop = start.st - dy } } });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) { start = null; m.classList.remove('drag') } };
+  m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end);
+}
+function fitZoom() {
+  const m = $('qmap'), inner = $('qinner'); if (!m || !inner) return;
+  setZoom(Math.min(m.clientWidth / +inner.dataset.w, m.clientHeight / +inner.dataset.h) * 0.95);
+  m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; m.scrollTop = (m.scrollHeight - m.clientHeight) / 2;
+}
+
+// ---------------- game sync: import the FTB Quests team file, export commands for the other way
+let syncOpen = false, syncMsg = '', cmdPlayer = ls.get('atm10.cmdp', '@p');
+function parseTeamFile(text) {
+  const blk = /\bcompleted\s*:\s*\{([^}]*)\}/.exec(text);
+  const name = (/\bname\s*:\s*"([^"]*)"/.exec(text) || [])[1] || 'game';
+  const done = new Map();
+  if (blk) for (const m of blk[1].matchAll(/([0-9A-Fa-f]{16})\s*:\s*(-?\d+)L?/g)) done.set(m[1].toUpperCase(), +m[2]);
+  return {name, done};
+}
+function applyCompleted(done, team) {
+  const known = new Map(); for (const c of Q) for (const x of c.quests) known.set(x.id.toUpperCase(), x);
+  let added = 0, already = 0;
+  for (const [id, t] of done) {
+    const x = known.get(id); if (!x) continue;
+    if (isDone('q_' + x.id)) { already++; continue }
+    const rec = {id: 'q_' + x.id, done: true, by: me() + ' (game)', at: t > 1e12 ? t : Date.now(), label: x.title || 'Quest', src: 'game'};
+    marks[rec.id] = rec; write('marks', rec.id, rec); added++;
+  }
+  ls.set('atm10.lastsync', JSON.stringify({at: Date.now(), team}));
+  return {added, already};
+}
+async function importGame(files) {
+  if (!Q) await loadQuestsNow();
+  let r = {added: 0, already: 0}, team = '';
+  for (const f of files) { const p = parseTeamFile(await f.text()); team = p.name; const x = applyCompleted(p.done, team); r.added += x.added; r.already += x.already }
+  syncMsg = `Imported from “${team}”: ${r.added} quest${r.added === 1 ? '' : 's'} newly ticked, ${r.already} already ticked.`;
+  render();
+}
+async function loadQuestsNow() { try { const j = await fetchJSON('quests.json', 'Quests'); Q = Array.isArray(j) ? j : j.chapters; ATL = j.atlas || {} } catch { Q = [] } }
+
+// ---------------- auto sync: the installed desktop app watches the file the KubeJS client script writes
+const AUTO = {desktop: null, state: 'checking', perm: 'unknown', msg: '', lastMtime: 0, lastAt: +ls.get('atm10.autoat', '0') || 0, lastTeam: ls.get('atm10.autoteam', ''), timer: null, scriptOk: null};
+let instDir = ls.get('atm10.instdir', '~/curseforge/minecraft/Instances/All the Mods 10 - ATM10');
+const PROGRESS = () => instDir.replace(/[\\/]+$/, '') + '/local/kubejs/fieldbook_progress.json';
+const SCRIPT = () => instDir.replace(/[\\/]+$/, '') + '/kubejs/client_scripts/fieldbook_sync.js';
+async function autoInit() {
+  try { AUTO.desktop = await window.claude?.use?.('desktop') } catch { AUTO.desktop = null }
+  const dk = AUTO.desktop;
+  if (dk?.app?.dock) {
+    // app icon: a glowing essence gem on a deepslate tile
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+    g.fillStyle = '#17161b'; g.beginPath(); g.roundRect(8, 8, 240, 240, 48); g.fill();
+    const gr = g.createLinearGradient(70, 50, 190, 210); gr.addColorStop(0, '#d9f27a'); gr.addColorStop(1, '#4f7d10');
+    g.shadowColor = '#b6e34a'; g.shadowBlur = 28; g.fillStyle = gr;
+    g.beginPath(); g.moveTo(128, 36); g.lineTo(212, 128); g.lineTo(128, 220); g.lineTo(44, 128); g.closePath(); g.fill();
+    g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(128, 58); g.lineTo(170, 104); g.lineTo(128, 104); g.lineTo(96, 92); g.closePath(); g.fill();
+    dk.app.dock.setIcon(cv.toDataURL('image/png')).catch(() => {});
+  }
+  if (!dk?.fs) { AUTO.state = dk?.install ? await dk.install.state().catch(() => 'unavailable') : 'unavailable'; render(); return }
+  AUTO.state = 'app';
+  try { AUTO.perm = await dk.permissions.state('full-access') } catch { AUTO.perm = 'unavailable' }
+  if (AUTO.perm === 'granted') autoStart();
+  render();
+}
+async function autoStart() {
+  const fs = AUTO.desktop.fs;
+  clearInterval(AUTO.timer);
+  try { AUTO.scriptOk = await fs.exists(SCRIPT()) } catch (e) { AUTO.msg = 'Can’t read your instance folder: ' + e.message; render(); return }
+  const tick = async () => {
+    try {
+      const st = await fs.stat(PROGRESS());
+      if (st.mtimeMs === AUTO.lastMtime) return;
+      AUTO.lastMtime = st.mtimeMs;
+      const j = JSON.parse(await fs.readFile(PROGRESS(), 'utf8'));
+      if (!Q) await loadQuestsNow();
+      const done = new Map(Object.entries(j.completed || {}).map(([k, v]) => [k.toUpperCase(), +v]));
+      const r = applyCompleted(done, j.team || 'game');
+      AUTO.lastAt = Date.now(); AUTO.lastTeam = j.team || ''; ls.set('atm10.autoat', String(AUTO.lastAt)); ls.set('atm10.autoteam', AUTO.lastTeam);
+      AUTO.msg = r.added ? `Ticked ${r.added} new quest${r.added === 1 ? '' : 's'} from the game.` : 'Up to date with the game.';
+      if (r.added || view === 'quests') render();
+    } catch (e) {
+      AUTO.msg = e.message.startsWith('ENOENT') ? 'Waiting for the game: start Minecraft with the sync script installed.' : 'Sync problem: ' + e.message;
+      if (view === 'quests') render();
+    }
+  };
+  AUTO.state = 'watching'; await tick(); AUTO.timer = setInterval(tick, 8000);
+}
+async function autoAllow() {
+  try { const r = await AUTO.desktop.permissions.request(['full-access']); AUTO.perm = r['full-access'] } catch (e) { AUTO.msg = e.message }
+  if (AUTO.perm === 'granted') autoStart(); render();
+}
+async function autoInstallScript() {
+  try {
+    const txt = await (await fetch('fieldbook_sync.js')).text();
+    await AUTO.desktop.fs.mkdir(SCRIPT().replace(/\/[^/]+$/, ''), {recursive: true});
+    await AUTO.desktop.fs.writeFile(SCRIPT(), txt, 'utf8');
+    AUTO.scriptOk = true; AUTO.msg = 'Sync script installed. Restart Minecraft (or run /kubejs reload client_scripts) to start it.';
+  } catch (e) { AUTO.msg = 'Couldn’t install the script: ' + e.message }
+  render();
+}
+function autoHtml() {
+  if (HOSTED) return `<h3>Auto sync</h3><p class="sm">Live auto sync needs the desktop app version of HMG Field Book. Here, use the manual import below: pick your <span class="tag">ftbquests</span> team file any time to catch up.</p>`;
+  const s = AUTO.state;
+  let body;
+  if (s === 'checking') body = '<p class="sm">Checking…</p>';
+  else if (s === 'available' || s === 'installed') body = `<p class="sm">Auto sync runs in the Field Book's desktop app, which can read the progress file on your PC. ${s === 'installed' ? 'It’s installed: open it to sync.' : 'Install it once, then open it while you play.'}</p><button class="pri" id="appbtn">${s === 'installed' ? 'Open desktop app' : 'Install as desktop app'}</button>`;
+  else if (s === 'unavailable') body = '<p class="sm">Auto sync needs the Field Book installed as a desktop app from the Claude desktop app (Windows or Mac). In a browser, use the file import instead.</p>';
+  else if (AUTO.perm !== 'granted') body = `<p class="sm">The app needs permission to read your Minecraft folder. It only reads the progress file and, if you ask, writes the sync script.</p><button class="pri" id="autoallow">Allow file access</button>${AUTO.perm === 'denied' ? ' <button id="automanage">Permissions…</button>' : ''}${AUTO.perm === 'unavailable' ? '<p class="sm">File access isn’t available for this artifact in this window.</p>' : ''}`;
+  else body = `<div class="tools"><input id="instdir" value="${esc(instDir)}" aria-label="Instance folder" style="flex:1 1 320px"><button id="autoinstall">${AUTO.scriptOk ? 'Reinstall sync script' : 'Install sync script'}</button></div>
+    <p><span class="pill ${AUTO.lastAt ? 'on' : 'off'}" style="background:var(--panel2);color:var(--ink)"><i></i>${AUTO.lastAt ? `Synced ${ago(AUTO.lastAt)}${AUTO.lastTeam ? ' · team “' + esc(AUTO.lastTeam) + '”' : ''}` : 'Not synced yet'}</span> <span class="sm">${AUTO.scriptOk ? 'Script installed.' : 'Script not installed in this instance yet.'} Checks every 8 seconds while this app is open.</span></p>`;
+  return `<h3>Auto sync (player-side)</h3>${body}${AUTO.msg ? `<p><b>${esc(AUTO.msg)}</b></p>` : ''}
+  <details><summary class="sm">How it works / manual setup</summary><p class="sm">A small KubeJS client script (<span class="tag">kubejs/client_scripts/fieldbook_sync.js</span>) reads your FTB Quests team progress every 5 seconds, which the server already sends to your game, and writes <span class="tag">local/kubejs/fieldbook_progress.json</span>. It works in single player and on any server, with nothing installed server-side. The desktop app watches that file and ticks finished quests for everyone on this world code. If everyone is on one FTB team, one player running it is enough.</p><p><button class="sm" id="copyscript">Copy the script</button></p></details>`;
+}
+function gameCommands() {
+  const p = cmdPlayer.trim() || '@p';
+  return Object.values(marks).filter(m => m.done && m.id.startsWith('q_') && m.src !== 'game').map(m => `ftbquests change_progress ${p} complete ${m.id.slice(2)}`);
+}
+function syncCard() {
+  const last = lsj('atm10.lastsync', null), cmds = gameCommands();
+  return `<details class="card" style="margin-bottom:14px" ${syncOpen ? 'open' : ''} id="syncbox"><summary><b>Sync with your game</b> <span class="sm">${last ? `last import ${ago(last.at)} from “${esc(last.team)}”` : 'import your quest progress from a save or server'}</span></summary>
+  <div class="card" style="margin-top:10px;background:var(--panel2)">${autoHtml()}</div>
+  <div class="cols" style="margin-top:10px"><div><h3>Game → web (manual)</h3><p class="sm">Pick your team's progress file. Single player: <span class="tag">saves/&lt;world&gt;/ftbquests/&lt;team id&gt;.snbt</span> in your instance folder. On a server: the same file inside the server's world folder, e.g. <span class="tag">world/ftbquests/</span>; download it from your host's file manager or FTP. Every quest completed in game gets ticked here for the whole team.</p>
+  <label class="row"><input type="file" id="gamefile" accept=".snbt" multiple aria-label="FTB Quests team file"></label>${syncMsg ? `<p><b>${esc(syncMsg)}</b></p>` : ''}</div>
+  <div><h3>Web → game</h3><p class="sm">Quests ticked here but not imported from the game. Paste these into chat (needs op or cheats on) or the server console. In the console, replace <span class="tag">@p</span> with the player's name.</p>
+  <div class="tools"><input id="cmdp" value="${esc(cmdPlayer)}" aria-label="Player" style="width:160px"><button id="cmdcopy" ${cmds.length ? '' : 'disabled'}>Copy ${cmds.length} command${cmds.length === 1 ? '' : 's'}</button></div>
+  <textarea readonly rows="4" style="width:100%;font:13px ui-monospace,monospace" aria-label="Commands">${esc(cmds.map(c => '/' + c).join('\n'))}</textarea></div></div></details>`;
+}
+// Minecraft formatting codes (&a, &l, &r…) → spans; colours tuned to read on light and dark grounds
+const MC = {0:'#000,#555',1:'#0000aa,#5b6cff',2:'#007a00,#3fcf3f',3:'#007a7a,#3fd6d6',4:'#a00,#ff5c5c',5:'#90a,#d070ff',6:'#a66a00,#ffb52e',7:'#666,#aaa',8:'#555,#888',9:'#3a4fd6,#7f8cff',a:'#1f8f1f,#5cff5c',b:'#0a7f9a,#5cf0ff',c:'#c62828,#ff6b6b',d:'#b0309a,#ff7fe6',e:'#8a7400,#ffff6b',f:'#333,#fff'};
+function mcText(s) {
+  let out = '', col = null, b = false, it = false, un = false, open = false;
+  const close = () => { if (open) { out += '</span>'; open = false } };
+  const start = () => { close(); const st = []; if (col) st.push(`color:light-dark(${MC[col].replace(',', ',')})`); if (b) st.push('font-weight:700'); if (it) st.push('font-style:italic'); if (un) st.push('text-decoration:underline'); if (st.length) { out += `<span style="${st.join(';')}">`; open = true } };
+  for (const part of String(s).split(/(\x01[^\x01]*\x01|&&|&[0-9a-fk-orz])/i)) {
+    if (part === '&&') { out += '&amp;'; continue }
+    if (part[0] === '\x01') { const [f, w, al] = part.slice(1, -1).split('|'); out += pic(f, 'qimg' + (al === 'center' ? ' c' : ''), `width:min(100%,${Math.max(80, (+w || 200) * 2)}px)`); continue }
+    const m = /^&([0-9a-fk-orz])$/i.exec(part);
+    if (m) { const c = m[1].toLowerCase();
+      if (MC[c]) { col = c; b = it = un = false } else if (c === 'l') b = true; else if (c === 'o') it = true; else if (c === 'n') un = true; else if (c === 'r') { col = null; b = it = un = false }
+      start(); continue }
+    out += esc(part).replace(/\n/g, '<br>');
+  }
+  close();
+  return out;
+}
+let ATL = {};
+// a picture from the packed sheets: [sheet, x, y, w, h, sheetW, sheetH]; scales with its box
+function pic(name, cls, style) {
+  const a = ATL[name]; if (!a) return '';
+  const [sh, x, y, w, h, SW, SH] = a.map(Number);
+  const px = SW === w ? 0 : x / (SW - w) * 100, py = SH === h ? 0 : y / (SH - h) * 100;
+  return `<span class="${cls}" style="${style};aspect-ratio:${w}/${h};background-image:url(pics${sh}.webp);background-size:${SW / w * 100}% ${SH / h * 100}%;background-position:${px}% ${py}%;background-repeat:no-repeat"></span>`;
+}
+async function loadQuests() { if (loadQuests.p) return; loadQuests.p = 1; try { const j = await fetchJSON('quests.json', 'Quests'); Q = Array.isArray(j) ? j : j.chapters; ATL = j.atlas || {} } catch (e) { Q = [] } render() }
+
+// ---------------- mystical agriculture
+let maTier = 0, showOff = false;
+const TIERS = [['inferium', 'Inferium', '#8aa61a'], ['prudentium', 'Prudentium', '#1fa34a'], ['tertium', 'Tertium', '#e0731c'], ['imperium', 'Imperium', '#2b8fe0'], ['supremium', 'Supremium', '#d6312b'], ['insanium', 'Insanium', '#9a45e0']];
+function vMystical() {
+  const ess = TIERS.map(([k]) => idIdx.get((k === 'insanium' ? 'mysticalagradditions:' : 'mysticalagriculture:') + k + '_essence'));
+  const t = TIERS[maTier], ti = ess[maTier];
+  const rs = ti != null ? recipesOf(ti, 'made').sort((a, b) => rsc(a) - rsc(b)) : [];
+  const groups = new Map();
+  for (const c of D.crops) { if (!c.on && !showOff) continue; const key = c.t; (groups.get(key) || groups.set(key, []).get(key)).push(c) }
+  const order = ['elemental', 1, 2, 3, 4, 5, 6];
+  const keys = [...groups.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+  const color = k => typeof k === 'number' ? TIERS[k - 1]?.[2] || '#888' : k === 'elemental' ? '#5aa0a0' : '#46c6ff';
+  const label = k => typeof k === 'number' ? `Tier ${k} · ${TIERS[k - 1]?.[1] || ''}` : k === 'elemental' ? 'Elemental' : k;
+  const have = D.crops.filter(c => c.on && isDone('s-' + c.k.replace(/_/g, '-'))).length, on = D.crops.filter(c => c.on).length;
+  return `<h2>Mystical Agriculture</h2><p class="lede">Read straight from the mod and ATM10's crop config: ${on} crops are enabled in your pack (${D.crops.length - on} are switched off because their material isn't in the pack). Click a tier for its real recipes, or click any seed to see how it's crafted and tick it off for your team.</p>
+  <div class="ladder">${TIERS.map(([k, n, c], i) => `<button class="tier" style="--c:${c}" data-tier="${i}" aria-pressed="${i === maTier}">${icon(ess[i])}<b>${n}</b><span class="sm" style="color:#fff">${4 ** i} inferium</span>${isDone('e-' + k) ? '✓' : ''}</button>`).join('')}</div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h3 style="color:${t[2]}">${t[1]} essence</h3><label class="chk"><input type="checkbox" data-ess="${t[0]}" ${isDone('e-' + t[0]) ? 'checked' : ''}> We can make this</label></div>
+  <div class="recs" style="margin-top:8px">${rs.slice(0, 6).map(ri => recipeHtml(ri)).join('') || '<p class="empty">Found in the world.</p>'}</div>${ti != null ? `<p><a href="#item-${ti}">All recipes and uses of ${t[1]} essence →</a></p>` : ''}</div>
+  <div class="row" style="justify-content:space-between;margin-top:18px"><h3>Seeds · ${have}/${on} collected</h3><label class="chk"><input type="checkbox" id="showoff" ${showOff ? 'checked' : ''}> Show disabled crops</label></div>
+  ${keys.map(k => `<div class="tierhead" style="--c:${color(k)}"><h3 style="color:${color(k)}">${esc(label(k))}</h3><span class="sm">${groups.get(k).filter(c => isDone('s-' + c.k.replace(/_/g, '-'))).length}/${groups.get(k).length}</span></div>
+  <div class="chips">${groups.get(k).map(c => { const id = 's-' + c.k.replace(/_/g, '-'), m = marks[id]; return `<button class="crop${m?.done ? ' have' : ''}${c.on ? '' : ' off'}" data-pickseed="${esc(c.k)}" aria-pressed="${c.k === selSeed}" style="${c.k === selSeed ? 'outline:3px solid ' + color(k) : ''}" data-tip="${esc(c.n)} seeds" data-tip2="${esc(c.mob ? 'Mob seed · needs a filled Soul Jar' : 'Material: ' + (c.mat || '?'))}">${icon(c.seed)}${esc(c.n)}${m?.done ? ' ✓' : ''}</button>` }).join('')}</div>
+  ${groups.get(k).some(c => c.k === selSeed) ? seedPanel(groups.get(k).find(c => c.k === selSeed), color(k)) : ''}`).join('')}`;
+}
+let selSeed = '';
+function seedPanel(c, col) {
+  const id = 's-' + c.k.replace(/_/g, '-'), m = marks[id];
+  const mk = c.seed != null ? recipesOf(c.seed, 'made').sort((a, b) => rsc(a) - rsc(b)) : [];
+  const gen = mk.some(ri => D.recipes[ri][5] === 2);
+  // what the essence turns into (essence → material), crafting first
+  const out = c.ess != null ? recipesOf(c.ess, 'used').filter(ri => D.recipes[ri][3].filter(Boolean).every(s => slotItems(s).includes(c.ess))).sort((a, b) => rsc(a) - rsc(b)) : [];
+  return `<div class="card seedp" style="--c:${col}"><div class="row" style="justify-content:space-between"><div class="row">${icon(c.seed, true)}<div><h3 style="color:${col}">${esc(c.n)} seeds</h3><p class="sm">${c.mob ? 'Mob seed · its material is a Soul Jar filled with souls from the Soulium Dagger' : 'Material: ' + esc(c.mat || '?')}${c.crux ? ' · needs a crux block under the farmland' : ''}</p></div></div>
+    <div class="row"><label class="chk"><input type="checkbox" data-seedhave="${esc(id)}" data-label="${esc(c.n)} seeds" ${m?.done ? 'checked' : ''}> Our team has it${m?.done ? ` <span class="sm">· ${esc(m.by)}, ${ago(m.at)}</span>` : ''}</label>
+    ${c.seed != null ? `<button class="pri" data-plan="${c.seed}">Plan crafting tree</button><a href="#item-${c.seed}">Full item page →</a>` : ''}</div></div>
+  <h3 style="margin-top:12px">How to craft it</h3>
+  <div class="recs" style="margin-top:8px">${mk.slice(0, 4).map(ri => recipeHtml(ri)).join('') || '<p class="empty">No recipe for this seed in your pack: its crafting material isn’t present, so it can’t be crafted (you may still find the seeds as loot).</p>'}</div>
+  ${gen ? '<p class="sm">This crop is added by ATM10\'s Mystical Customization config, which builds the recipe while the game runs. Shown here in the mod\'s standard infusion pattern: seed base on the altar, 4 of the material and 4 of the tier\'s essence on the pedestals.</p>' : mk.length ? '<p class="sm">Infusion: put the first item on the Infusion Altar and the rest on the 8 pedestals around it, then activate with redstone or the Wand.</p>' : ''}
+  ${out.length ? `<h3 style="margin-top:12px">What its essence makes</h3><div class="recs" style="margin-top:8px">${out.slice(0, 4).map(ri => recipeHtml(ri)).join('')}</div>` : ''}</div>`;
+}
+
+// ---------------- SFM scripts (Super Factory Manager's SFML language)
+const SFML_KW = new Set('AND BACK BLOCK BOTTOM BY DO EACH EAST ELSE EMPTY END EQ EVERY EXCEPT FALSE FORGET FROM FRONT GE GLOBAL GT HAS IF IN INPUT LABEL LE LEFT LONE LT NAME NORTH NOT NULL ONE OR OUTPUT OVERALL PLUS PULSE REDSTONE RETAIN RIGHT ROBIN ROUND SECOND SECONDS SIDE SLOT SLOTS SOME SOUTH TAG THEN TICK TICKS TO TOP TRUE UNUSED WEST WHERE WITH WITHOUT'.split(' '));
+let SFMX = null, sfmSel = null, sfmQ = '';
+const blankSfm = () => ({id: '', name: 'New program', desc: '', code: 'NAME "New program"\n\nEVERY 20 TICKS DO\n    INPUT FROM chest\n    OUTPUT TO furnace TOP SIDE\nEND\n', by: '', at: 0});
+function sfmHighlight(code) {
+  return code.split('\n').map(line => {
+    const ci = line.indexOf('--'); const body = ci >= 0 ? line.slice(0, ci) : line, com = ci >= 0 ? line.slice(ci) : '';
+    const h = body.split(/("[^"]*"?)/).map((part, k) => k % 2 ? `<span class="hs">${esc(part)}</span>` :
+      esc(part).replace(/\b([A-Za-z_][\w]*)(:[\w:./*-]+)?|\b(\d+)\b/g, (m, w, rest, num) => {
+        if (num) return `<span class="hn">${num}</span>`;
+        if (rest) return `<span class="hr">${m}</span>`;
+        return SFML_KW.has(w.toUpperCase()) ? `<span class="hk">${w}</span>` : `<span class="hl">${w}</span>`;
+      })).join('');
+    return h + (com ? `<span class="hc">${esc(com)}</span>` : '');
+  }).join('\n') + '\n';
+}
+function sfmCheck(code) {
+  const out = [], toks = code.replace(/--.*$/gm, '').replace(/"[^"]*"/g, '""').toUpperCase().match(/\b[A-Z_]+\b/g) || [];
+  const opens = toks.filter(t => t === 'EVERY' || t === 'IF').length, ends = toks.filter(t => t === 'END').length;
+  if (!/^\s*NAME\s+"/im.test(code)) out.push('Starts best with NAME "your program".');
+  if (opens !== ends) out.push(`Block mismatch: ${opens} EVERY/IF but ${ends} END.`);
+  if (!toks.includes('EVERY')) out.push('No EVERY … DO trigger: nothing will run.');
+  const labels = new Set();
+  for (const m of code.replace(/--.*$/gm, '').matchAll(/\b(?:FROM|TO)\s+(?:EACH\s+)?([a-zA-Z_][\w,\s]*?)(?=\s+(?:TOP|BOTTOM|NORTH|SOUTH|EAST|WEST|LEFT|RIGHT|FRONT|BACK|SLOTS?|WITH|WITHOUT|\n|$)|\n|$)/gi))
+    for (const l of m[1].split(',').map(x => x.trim())) if (l && !SFML_KW.has(l.toUpperCase())) labels.add(l);
+  for (const m of code.replace(/--.*$/gm, '').matchAll(/\b(?:FROM|TO)\s+(?:EACH\s+)?"([^"]+)"/gi)) labels.add(m[1]);
+  return {warn: out, labels: [...labels]};
+}
+function vSfm() {
+  if (!SFMX) { fetch('sfm_examples.json').then(r => r.json()).then(j => { SFMX = j; render() }, () => { SFMX = []; render() }); SFMX = [] }
+  const cur = sfmSel || blankSfm();
+  const team = Object.values(sfms).filter(x => !sfmQ || (x.name + ' ' + x.desc + ' ' + x.by).toLowerCase().includes(sfmQ.toLowerCase())).sort((a, b) => b.at - a.at);
+  const chk = sfmCheck(cur.code);
+  const mine = cur.id && sfms[cur.id];
+  const ql = sfmQ.toLowerCase();
+  const pub = Object.values(pubs).filter(x => !ql || (x.name + ' ' + x.desc + ' ' + x.by).toLowerCase().includes(ql)).sort((a, b) => b.at - a.at);
+  const myPub = cur.pubId && pubs[cur.pubId] && pubs[cur.pubId].by === me();
+  subPubs();
+  return `<h2>SFM scripts</h2><p class="lede">Write and share Super Factory Manager programs. Copy one, then in game open the Factory Manager and use “paste from clipboard” on its disk. Label your blocks with the Label Gun using the names the script expects.</p>
+  <div class="qwrap"><div class="card chlist" style="max-height:80vh">
+    <button class="pri" data-sfmnew="1" style="justify-content:center">New program</button>
+    <input type="search" id="sfmq" value="${esc(sfmQ)}" placeholder="Search scripts…" aria-label="Search scripts" style="margin:6px 0">
+    <h4>Team scripts (${Object.keys(sfms).length})</h4>${team.map(x => `<button data-sfmopen="${esc(x.id)}" ${cur.id === x.id ? 'aria-current="true"' : ''}><span>${esc(x.name)}<br><span class="sm">${esc(x.by)} · ${ago(x.at)}</span></span></button>`).join('') || '<p class="sm empty">None yet. Save one!</p>'}
+    ${HOSTED ? '' : `<h4>Community (${Object.keys(pubs).length})</h4>`}${HOSTED ? '' : db ? (pub.map(x => `<button data-sfmpub="${esc(x.id)}" ${cur.pubId === x.id ? 'aria-current="true"' : ''}><span>${esc(x.name)}<br><span class="sm">${esc(x.by)} · ${ago(x.at)}</span></span></button>`).join('') || '<p class="sm empty">Nothing published yet. Be the first!</p>') : '<p class="sm empty">Sign in to see community scripts.</p>'}
+    <h4>Examples from SFM</h4>${(SFMX || []).map((x, i) => `<button data-sfmex="${i}">${esc(x.name)}</button>`).join('')}
+  </div><div class="card">
+    <div class="tools"><input id="sfmname" value="${esc(cur.name)}" aria-label="Program name" style="flex:1 1 220px"><input id="sfmdesc" value="${esc(cur.desc)}" placeholder="What does it do?" aria-label="Description" style="flex:2 1 280px"></div>
+    <div class="ed"><pre aria-hidden="true" id="sfmpre">${sfmHighlight(cur.code)}</pre><textarea id="sfmcode" spellcheck="false" aria-label="SFML code">${esc(cur.code)}</textarea></div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="sfmsave">${mine ? 'Save changes' : 'Save to team'}</button><button id="sfmcopy">Copy for SFM</button>${HOSTED ? '' : `<button id="sfmpublish" title="Share with everyone who uses this Field Book, on every world code">${myPub ? 'Update published copy' : 'Publish to community'}</button>${myPub ? '<button id="sfmunpub">Unpublish</button>' : ''}`}${mine ? '<button id="sfmdup">Duplicate</button><button id="sfmdel">Delete</button>' : ''}${cur.by ? `<span class="sm">by ${esc(cur.by)} · ${ago(cur.at)}</span>` : ''}</div>
+    <div class="sfmchk">${chk.warn.map(w => `<p class="sm">⚠ ${esc(w)}</p>`).join('') || '<p class="sm">✓ Structure looks fine.</p>'}${chk.labels.length ? `<p class="sm">Labels to set with the Label Gun: ${chk.labels.map(l => `<span class="tag">${esc(l)}</span>`).join(' ')}</p>` : ''}</div>
+    ${aiHtml()}
+  </div></div>`;
+}
+// ---- community library: one shared collection across every world code
+let pubs = {}, pubUnsub = null;
+function subPubs() {
+  if (!db || pubUnsub) return;
+  try { pubUnsub = db.collection('sfmpublic').onSnapshot(s => { const m = {}; s.docs.forEach(d => { const v = d.data(); m[v.id || d.id] = v }); pubs = m; if (view === 'sfm') render() }, () => {}) } catch {}
+}
+function sfmPublish() {
+  const c = sfmFromForm(); if (!db || !online) { aiNote = 'Publishing needs the shared (signed-in) version of the page.'; render(); return }
+  const id = c.pubId || ('p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+  const rec = {id, name: c.name, desc: c.desc, code: c.code.slice(0, 200000), by: me(), at: Date.now(), world: world()};
+  pubs[id] = rec; sfmSel = {...c, pubId: id};
+  db.doc('sfmpublic/' + id).set(rec).then(() => { aiNote = 'Published to the community library.'; render() }, e => { aiNote = 'Couldn’t publish: ' + (e?.message || 'no permission (you need Contributor access)'); render() });
+  render();
+}
+
+// ---- AI helper: asks Claude on the viewer's own account, with SFM's examples as the language reference
+let sampleFn = undefined, aiTurns = [], aiBusy = null, aiNote = '', aiTools = false;
+async function aiReady() {
+  if (sampleFn !== undefined) return sampleFn;
+  try { sampleFn = await window.claude?.use?.('sample') || null } catch { sampleFn = null }
+  try { aiTools = !!(await sampleFn?.limits?.())?.tools } catch { aiTools = false }
+  return sampleFn;
+}
+function sfmReference() {
+  const ex = (SFMX || []).filter(x => x.name !== 'Changelog' && x.name !== 'Thank You').map(x => `### ${x.name}\n${x.code.trim()}`).join('\n\n');
+  const log = (SFMX || []).find(x => x.name === 'Changelog')?.code || '';
+  return ex + (log ? '\n\n### Recent changelog (newest first, excerpt)\n' + log.slice(0, 5000) : '');
+}
+const AI_RULES = () => `You are the HMG helper inside HMG Field Book, a companion app for the All The Mods 10 Minecraft modpack (Minecraft 1.21.1, Super Factory Manager ${'4.34'}).
+You help players write SFML programs for the Factory Manager block. Rules:
+- SFML only: NAME "…", EVERY <n> TICKS|SECONDS DO … END, INPUT/OUTPUT with resource filters, labels, sides (TOP BOTTOM NORTH SOUTH EAST WEST), SLOTS, RETAIN, EACH, WITH/WITHOUT TAG, IF … THEN … ELSE … END, FORGET, ROUND ROBIN BY LABEL|BLOCK, comments with --. Base every construct on the reference below; do not invent keywords. If unsure a feature exists, say so.
+- Labels are names the player sets on blocks with the Label Gun; list the labels a script needs.
+- Resource ids: use real ids from this pack. When you need an item id or tag, call the find_items or find_tags tools if they are available instead of guessing.
+- Fast triggers (EVERY 1 TICKS) cost performance; SFM limits how fast item moves can run, so prefer 20 ticks unless needed.
+- Keep answers short and practical for a player. Put any full program in ONE fenced block marked sfml, complete from NAME to the final END, so the app can offer a "Use this code" button.
+
+Reference: the official example programs that ship with SFM:
+${sfmReference()}`;
+const aiCodeBlocks = t => t.split(/```(?:sfml|SFML|text)?\n?([\s\S]*?)(?:```|$)/).filter((_, i) => i % 2);
+function aiTextHtml(t, last) {
+  let k = 0;
+  return t.split(/```(?:sfml|SFML|text)?\n?([\s\S]*?)(?:```|$)/).map((part, i) => {
+    if (i % 2) { const idx = k++; return `<div class="aicode"><pre>${sfmHighlight(part.replace(/\n$/, ''))}</pre>${last != null ? `<button class="sm" data-aiapply="${last}:${idx}">Use this code</button>` : ''}</div>` }
+    return esc(part.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<span class="tag">$1</span>').replace(/\n/g, '<br>');
+  }).join('');
+}
+function aiHtml() {
+  if (HOSTED) return '';
+  const msgs = aiTurns.map((t, i) => t.role === 'user' ? `<div class="aimsg me">${esc(t.show || t.content)}</div>` : `<div class="aimsg ai" ${i === aiTurns.length - 1 && aiBusy ? 'id="ailast"' : ''}>${aiTextHtml(t.content, i)}</div>`).join('');
+  return `<div class="card aibox"><div class="row" style="justify-content:space-between"><h3>HMG helper (AI)</h3>${aiTurns.length ? '<button class="sm" id="aiclear">New chat</button>' : ''}</div>
+  <p class="sm">Stuck? Ask in plain words. It reads your script and SFM's own examples, and looks up real item ids from the pack. It uses your own AI account and asks your permission the first time.</p>
+  <div class="row" style="margin:6px 0"><button class="sm" data-aiq="explain">Explain this script</button><button class="sm" data-aiq="fix">Find &amp; fix problems</button><button class="sm" data-aiq="optimize">Make it faster / lighter</button></div>
+  <div class="ailog">${msgs || '<p class="sm empty">e.g. “Pull iron and gold ore from my chest into the crusher, put results back, and keep 64 coal in the furnaces”</p>'}${aiBusy && !aiTurns.at(-1)?.content ? '<div class="aimsg ai" id="ailast">Thinking…</div>' : ''}</div>
+  <form id="aiform" class="tools" style="margin:8px 0 0"><input id="aiin" placeholder="Ask the helper or describe what you want built…" aria-label="Ask the SFM helper" style="flex:1" ${aiBusy ? 'disabled' : ''}>${aiBusy ? '<button type="button" id="aistop">Stop</button>' : '<button class="pri">Ask</button>'}</form>
+  ${aiNote ? `<p class="sm"><b>${esc(aiNote)}</b></p>` : ''}</div>`;
+}
+const AIQ = {explain: 'Explain what this script does, step by step, in plain words. Mention which labels I need to set.', fix: 'Check this script for mistakes or things that will not work, and give me a corrected full version.', optimize: 'Make this script more efficient (fewer ticks wasted, fewer moves) while doing the same job. Give the full improved version.'};
+async function aiAsk(q, show) {
+  const sample = await aiReady();
+  if (!sample) { aiNote = 'The AI helper isn’t available here (it needs the Claude app or claude.ai, signed in).'; render(); return }
+  if (!SFMX?.length) { try { SFMX = await (await fetch('sfm_examples.json')).json() } catch {} }
+  const c = sfmFromForm(), chk = sfmCheck(c.code);
+  const content = `My current script in the editor:\n\`\`\`sfml\n${c.code.slice(0, 20000)}\n\`\`\`\nThe app's quick check says: ${chk.warn.join(' ') || 'no structural problems'}${chk.labels.length ? '; labels used: ' + chk.labels.join(', ') : ''}.\n\n${q}`;
+  aiTurns.push({role: 'user', content, show: show || q});
+  aiTurns.push({role: 'assistant', content: ''});
+  aiNote = ''; aiBusy = new AbortController(); render();
+  const turns = aiTurns.slice(0, -1).slice(-11).map(t => ({role: t.role, content: t.content || '…'}));
+  while (turns.length && turns[0].role !== 'user') turns.shift();
+  const tools = aiTools ? [
+    {name: 'find_items', description: 'Search the items in this modpack by name or id. Returns up to 25 [id, name] pairs. Use it to get exact resource ids for INPUT/OUTPUT filters.', inputSchema: {type: 'object', properties: {query: {type: 'string'}}, required: ['query']},
+      execute: ({query}) => { const ql = String(query || '').toLowerCase(), out = []; for (let i = 0; i < N && out.length < 25; i++) if (!(D.items[i][3] & 1) && lower[i].includes(ql)) out.push([D.items[i][0], D.items[i][1]]); return out }},
+    {name: 'find_tags', description: 'Search item tags in this modpack (e.g. "ingots", "ores/iron"). Returns up to 25 [tag, member count] pairs, for TAG matching in SFML.', inputSchema: {type: 'object', properties: {query: {type: 'string'}}, required: ['query']},
+      execute: ({query}) => D.tags.filter(([t]) => t.includes(String(query || '').toLowerCase())).slice(0, 25).map(([t, m]) => [t, m.length])}
+  ] : undefined;
+  try {
+    const {text} = await sample([{role: 'user', content: AI_RULES()}, {role: 'assistant', content: 'Understood. Show me the script and what you need.'}, ...turns], {
+      signal: aiBusy.signal, ...(tools ? {tools} : {cache: false}),
+      onText: ({text}) => { aiTurns[aiTurns.length - 1].content = text; const el = $('ailast'); if (el) el.innerHTML = aiTextHtml(text, null) }
+    });
+    aiTurns[aiTurns.length - 1].content = text;
+  } catch (e) {
+    const keep = e?.text || '';
+    aiTurns[aiTurns.length - 1].content = keep;
+    if (!keep) aiTurns.pop();
+    aiNote = {cancelled: '', not_granted: 'You didn’t allow the helper to use Claude, so it’s off for now.', sampling_disabled: 'Claude isn’t available for this account.', rate_limited: 'Too many questions right now: try again in a bit.', refused: 'The helper couldn’t answer that one. Try rephrasing.', session_expired: 'Please sign in to Claude again.'}[e?.code] ?? 'Something went wrong talking to Claude. Try again.';
+    if (e?.code === 'not_granted' || e?.code === 'sampling_disabled') sampleFn = null;
+  }
+  aiBusy = null; render();
+  const log = V.querySelector('.ailog'); if (log) log.scrollTop = log.scrollHeight;
+}
+function sfmFromForm() { const c = sfmSel || blankSfm(); return {...c, name: ($('sfmname')?.value || c.name).trim().slice(0, 80) || 'Program', desc: ($('sfmdesc')?.value ?? c.desc).slice(0, 300), code: $('sfmcode')?.value ?? c.code} }
+function sfmSave(asNew) {
+  const c = sfmFromForm();
+  if (asNew || !c.id || !sfms[c.id]) c.id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  c.by = me(); c.at = Date.now(); if (c.code.length > 200000) c.code = c.code.slice(0, 200000);
+  sfms[c.id] = c; sfmSel = {...c}; write('sfm', c.id, c); render();
+}
+
+// ---------------- Building Gadgets 2 templates (Copy Paste Gadget / Template Manager "Copy" text)
+let schemSel = null, schemDraft = null, schemMsg = '', schemRot = 0, schemQ = '';
+const b64bytes = b => Uint8Array.from(atob(b.replace(/\s+/g, '')), c => c.charCodeAt(0));
+async function gunzip(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+function readNbt(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), td = new TextDecoder(); let p = 0;
+  const str = () => { const n = dv.getUint16(p); p += 2; const s = td.decode(buf.subarray(p, p + n)); p += n; return s };
+  const pay = t => {
+    switch (t) {
+      case 1: return dv.getInt8(p++);
+      case 2: { const v = dv.getInt16(p); p += 2; return v }
+      case 3: { const v = dv.getInt32(p); p += 4; return v }
+      case 4: { const v = dv.getBigInt64(p); p += 8; return v }
+      case 5: { const v = dv.getFloat32(p); p += 4; return v }
+      case 6: { const v = dv.getFloat64(p); p += 8; return v }
+      case 7: { const n = dv.getInt32(p); p += 4; const v = buf.subarray(p, p + n); p += n; return v }
+      case 8: return str();
+      case 9: { const et = dv.getInt8(p++), n = dv.getInt32(p); p += 4; const a = []; for (let i = 0; i < n; i++) a.push(pay(et)); return a }
+      case 10: { const o = {}; for (;;) { const ct = dv.getInt8(p++); if (ct === 0) return o; const k = str(); o[k] = pay(ct) } }
+      case 11: { const n = dv.getInt32(p); p += 4; const a = []; for (let i = 0; i < n; i++) { a.push(dv.getInt32(p)); p += 4 } return a }
+      case 12: { const n = dv.getInt32(p); p += 4; const a = []; for (let i = 0; i < n; i++) { a.push(dv.getBigInt64(p)); p += 8 } return a }
+      default: throw new Error('bad NBT tag ' + t);
+    }
+  };
+  const t = dv.getInt8(p++); if (t !== 10) throw new Error('not NBT'); str(); return pay(10);
+}
+// block → item the player needs: id mostly equal; a few blocks drop as another item; multi-block parts counted once
+function blockItem(name, props) {
+  if (/(^|:|_)air$/.test(name) || name === 'minecraft:water' || name === 'minecraft:lava' || name === 'minecraft:bubble_column') return null;
+  if (props?.half === 'upper' || props?.part === 'head') return null;
+  let id = name.replace('_wall_torch', '_torch').replace(':wall_torch', ':torch').replace('_wall_sign', '_sign').replace('_wall_hanging_sign', '_hanging_sign').replace('_wall_banner', '_banner').replace('_wall_head', '_head').replace('_wall_skull', '_skull').replace('_wall_fan', '_fan');
+  const fix = {'minecraft:redstone_wire': 'minecraft:redstone', 'minecraft:tripwire': 'minecraft:string', 'minecraft:potatoes': 'minecraft:potato', 'minecraft:carrots': 'minecraft:carrot', 'minecraft:beetroots': 'minecraft:beetroot_seeds', 'minecraft:wheat': 'minecraft:wheat_seeds', 'minecraft:cocoa': 'minecraft:cocoa_beans', 'minecraft:farmland': 'minecraft:dirt', 'minecraft:dirt_path': 'minecraft:dirt'};
+  id = fix[id] || id.replace(/^minecraft:potted_/, 'minecraft:');
+  return {id, n: props?.type === 'double' ? 2 : 1};
+}
+async function parseTemplate(text) {
+  const j = JSON.parse(text.trim());
+  if (!j || typeof j.body !== 'string') throw new Error('This isn’t a Building Gadgets 2 template: copy it with the Template Manager’s Copy button.');
+  const root = readNbt(await gunzip(b64bytes(j.body)));
+  const pos = root.pos || [], data = root.data || [];
+  const pal = data.map(d => { const st = d.state || d; return {name: st.Name || 'minecraft:air', props: st.Properties || {}} });
+  const blocks = [], mats = new Map(); let mx = 0, my = 0, mz = 0;
+  for (const s0 of pos) {
+    const s = BigInt.asUintN(64, BigInt(s0));
+    const x = Number((s >> 24n) & 0xFFFFn), y = Number((s >> 16n) & 0xFFn), z = Number(s & 0xFFFFn), sid = Number((s >> 40n) & 0xFFFFFFn);
+    const st = pal[sid]; if (!st) continue;
+    const it = blockItem(st.name, st.props); if (!it) continue;
+    blocks.push([x, y, z, it.id]); mats.set(it.id, (mats.get(it.id) || 0) + it.n);
+    mx = Math.max(mx, x); my = Math.max(my, y); mz = Math.max(mz, z);
+  }
+  if (!blocks.length) throw new Error('The template decoded but has no blocks.');
+  const bb = j.header?.bounding_box;
+  const size = bb ? [bb.max_x - bb.min_x + 1, bb.max_y - bb.min_y + 1, bb.max_z - bb.min_z + 1] : [mx + 1, my + 1, mz + 1];
+  return {name: String(j.header?.name || '').slice(0, 80), size, blocks, mats: [...mats].sort((a, b) => b[1] - a[1]), text: text.trim()};
+}
+// colour of a block from its icon sprite, for the preview
+const colCache = new Map(), sheetImgs = [];
+function sheetImg(n) { if (!sheetImgs[n]) { const im = new Image(); im.src = 'icons' + n + '.webp'; sheetImgs[n] = im } return sheetImgs[n] }
+function blockColor(id) {
+  if (colCache.has(id)) return colCache.get(id);
+  let c = null; const i = idIdx.get(id), sp = i != null ? D.items[i][4] : -1;
+  if (sp >= 0) {
+    const per = D.iconPer, im = sheetImg(Math.floor(sp / (per * per)));
+    if (im.complete && im.naturalWidth) {
+      const k = sp % (per * per), cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d', {willReadFrequently: true});
+      g.drawImage(im, (k % per) * 32, Math.floor(k / per) * 32, 32, 32, 0, 0, 32, 32);
+      const d = g.getImageData(0, 0, 32, 32).data; let r = 0, gg = 0, b = 0, n = 0;
+      for (let q = 0; q < d.length; q += 4) if (d[q + 3] > 128) { r += d[q]; gg += d[q + 1]; b += d[q + 2]; n++ }
+      if (n) c = [r / n, gg / n, b / n];
+    } else { im.addEventListener('load', () => { colCache.clear(); drawSchem() }, {once: true}); return [140, 140, 150] }
+  }
+  if (!c) { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; c = [80 + h % 120, 80 + (h >> 8) % 120, 80 + (h >> 16) % 120] }
+  colCache.set(id, c); return c;
+}
+function drawSchem() {
+  const cv = $('schemcv'), t = schemDraft || schemSel?.parsed; if (!cv || !t) return;
+  const W = cv.clientWidth, H = cv.clientHeight; cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio;
+  const g = cv.getContext('2d'); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, W, H);
+  const [sx, , sz] = t.size, r = schemRot % 4;
+  const rot = (x, z) => r === 0 ? [x, z] : r === 1 ? [sz - 1 - z, x] : r === 2 ? [sx - 1 - x, sz - 1 - z] : [z, sx - 1 - x];
+  const occ = new Set(t.blocks.map(b => b[0] + ',' + b[1] + ',' + b[2]));
+  const vis = t.blocks.filter(b => !(occ.has((b[0] + 1) + ',' + b[1] + ',' + b[2]) && occ.has((b[0] - 1) + ',' + b[1] + ',' + b[2]) && occ.has(b[0] + ',' + (b[1] + 1) + ',' + b[2]) && occ.has(b[0] + ',' + b[1] + ',' + (b[2] + 1)) && occ.has(b[0] + ',' + b[1] + ',' + (b[2] - 1))))
+    .map(b => { const [x, z] = rot(b[0], b[2]); return [x, b[1], z, b[3]] }).sort((a, b) => (a[0] + a[2] - a[1] * 0.001) - (b[0] + b[2] - b[1] * 0.001) || a[1] - b[1]);
+  const ex = r % 2 ? sz : sx, ez = r % 2 ? sx : sz, ey = t.size[1];
+  const u = Math.max(1.5, Math.min((W - 20) / ((ex + ez) * 0.87), (H - 20) / ((ex + ez) * 0.5 + ey)));
+  const ox = W / 2 - (ex - ez) * 0.87 * u / 2, oy = (H - ((ex + ez) * 0.5 + ey) * u) / 2 + ey * u;
+  const P = (x, y, z) => [ox + (x - z) * 0.87 * u, oy + (x + z) * 0.5 * u - y * u];
+  const poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([a, b], k) => k ? g.lineTo(a, b) : g.moveTo(a, b)); g.closePath(); g.fill() };
+  for (const [x, y, z, id] of vis) {
+    const [cr, cg, cb] = blockColor(id), sh = f => `rgb(${cr * f | 0},${cg * f | 0},${cb * f | 0})`;
+    poly([P(x, y + 1, z), P(x + 1, y + 1, z), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)], sh(1.05));
+    poly([P(x, y, z + 1), P(x + 1, y, z + 1), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)], sh(0.8));
+    poly([P(x + 1, y, z), P(x + 1, y, z + 1), P(x + 1, y + 1, z + 1), P(x + 1, y + 1, z)], sh(0.62));
+  }
+}
+function matsHtml(mats) {
+  return `<div class="tot">${mats.slice(0, 300).map(([id, n]) => { const i = idIdx.get(id); return `<label>${i != null ? `<button class="slot" data-go="${i}" data-tip="${esc(D.items[i][1])}">${icon(i)}</button>` : icon(-1)}<span><b>${fmt(n)}</b> ${esc(i != null ? D.items[i][1] : id)}${n >= 64 ? ` <span class="sm">(${Math.floor(n / 64)} stacks${n % 64 ? ' + ' + n % 64 : ''})</span>` : ''}</span></label>` }).join('')}</div>`;
+}
+// categories: [key, label, colour, icon item]
+const SCAT = [['ae2', 'AE2', '#8b5cf6', 'ae2:controller'], ['create', 'Create', '#d08b3e', 'create:cogwheel'], ['mekanism', 'Mekanism', '#38bdf8', 'mekanism:digital_miner'], ['mi', 'Modern Industrialization', '#f97316', 'modern_industrialization:electric_blast_furnace'],
+  ['power', 'Power', '#facc15', 'powah:reactor_starter'], ['mystical', 'Mystical Agriculture', '#8aa61a', 'mysticalagriculture:inferium_essence'], ['farm', 'Farms', '#22c55e', 'minecraft:wheat'], ['mob', 'Mob farms', '#ef4444', 'minecraft:zombie_head'],
+  ['bees', 'Bees', '#fbbf24', 'productivebees:advanced_oak_beehive'], ['magic', 'Magic', '#c084fc', 'ars_nouveau:source_jar'], ['storage', 'Storage', '#a16207', 'minecraft:chest'], ['redstone', 'Redstone', '#dc2626', 'minecraft:redstone'],
+  ['transport', 'Transport', '#64748b', 'minecraft:rail'], ['base', 'Bases & builds', '#0ea5e9', 'minecraft:oak_door'], ['deco', 'Decoration', '#ec4899', 'minecraft:flower_pot'], ['other', 'Other', '#94a3b8', 'minecraft:crafting_table']];
+const catOf = k => SCAT.find(c => c[0] === k) || SCAT.at(-1);
+const MODCAT = {ae2: 'ae2', extendedae: 'ae2', expandedae: 'ae2', megacells: 'ae2', appflux: 'ae2', appmek: 'ae2', create: 'create', mekanism: 'mekanism', mekanismgenerators: 'mekanism', mekmm: 'mekanism', modern_industrialization: 'mi', powah: 'power', bigreactors: 'power', mysticalagriculture: 'mystical', mysticalagradditions: 'mystical', productivebees: 'bees', ars_nouveau: 'magic', occultism: 'magic', forbidden_arcanus: 'magic', irons_spellbooks: 'magic', naturesaura: 'magic', theurgy: 'magic', industrialforegoing: 'mob', sophisticatedstorage: 'storage', functionalstorage: 'storage', storagedrawers: 'storage'};
+// automatic suggestions from what the build is made of
+function schemSuggest(t) {
+  const modCount = new Map();
+  for (const [id, n] of t.mats) { const ns = id.split(':')[0]; if (ns !== 'minecraft') modCount.set(ns, (modCount.get(ns) || 0) + n) }
+  const mods = [...modCount].sort((a, b) => b[1] - a[1]);
+  let cat = 'base';
+  for (const [ns] of mods) if (MODCAT[ns] || MODCAT[ns.split('_')[0]]) { cat = MODCAT[ns] || MODCAT[ns.split('_')[0]]; break }
+  if (cat === 'base' && t.mats.some(([id]) => /redstone|repeater|comparator|piston|observer/.test(id))) cat = 'redstone';
+  if (cat === 'base' && t.mats.some(([id]) => /farmland|crop|seeds|hopper/.test(id)) && t.mats.some(([id]) => /water|farmland|hoe/.test(id))) cat = 'farm';
+  const n = t.blocks.length, tags = [n < 300 ? 'compact' : n < 3000 ? 'medium' : n < 20000 ? 'large' : 'megabuild'];
+  for (const [ns] of mods.slice(0, 3)) { const m = D.mods.find(x => x[0] === ns); if (m) tags.push(m[1].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24)) }
+  if (!mods.length) tags.push('vanilla');
+  return {cat, tags: [...new Set(tags)]};
+}
+const cleanTags = s => [...new Set(String(s).split(/[,#\n]+/).map(x => x.trim().toLowerCase().replace(/[^a-z0-9 _-]+/g, '').replace(/\s+/g, '-')).filter(Boolean))].slice(0, 12);
+const tagHue = t => { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h };
+const tagChip = (t, on, attr = 'data-stag') => `<button class="ttag" ${attr}="${esc(t)}" aria-pressed="${!!on}" style="--h:${tagHue(t)}">#${esc(t)}</button>`;
+let schemCat = '', schemTag = '', draftCat = '', draftTags = [], schemEdit = false, formName = null, formDesc = null;
+function keepForm() { const n = $('schemname'), d = $('schemdesc'), tg = $('schemtags'); if (n) formName = n.value; if (d) formDesc = d.value; if (tg && tg.value.trim()) { draftTags = [...new Set([...draftTags, ...cleanTags(tg.value)])].slice(0, 12) } }
+function startDraft(p) { const sg = schemSuggest(p); draftCat = sg.cat; draftTags = sg.tags; schemEdit = false; formName = formDesc = null; schemDraft = p; schemSel = null; schemMsg = '' }
+function catPicker(cur) { return `<div class="catpick">${SCAT.map(([k, l, c, ic]) => `<button class="catbtn" data-dcat="${k}" aria-pressed="${cur === k}" style="--c:${c}">${icon(idIdx.get(ic))}${esc(l)}</button>`).join('')}</div>` }
+function vSchem() {
+  const all = Object.values(schems);
+  const ql = schemQ.toLowerCase();
+  const list = all.filter(x => (!schemCat || (x.cat || 'other') === schemCat) && (!schemTag || (x.tags || []).includes(schemTag)) && (!ql || (x.name + ' ' + x.desc + ' ' + x.by + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(ql))).sort((a, b) => b.at - a.at);
+  const catCount = new Map(); all.forEach(x => catCount.set(x.cat || 'other', (catCount.get(x.cat || 'other') || 0) + 1));
+  const tagCount = new Map(); all.forEach(x => (x.tags || []).forEach(t => tagCount.set(t, (tagCount.get(t) || 0) + 1)));
+  const topTags = [...tagCount].sort((a, b) => b[1] - a[1]).slice(0, 24);
+  const t = schemDraft || schemSel?.parsed, meta = schemDraft ? null : schemSel?.meta;
+  const own = meta && meta.by === me();
+  const form = (schemDraft || schemEdit) ? `<div class="card" style="background:var(--panel2);margin-top:10px"><div class="tools"><input id="schemname" value="${esc(formName ?? (schemDraft ? t.name : meta.name))}" placeholder="Name" aria-label="Template name" style="flex:1 1 200px"><input id="schemdesc" value="${esc(formDesc ?? (schemDraft ? '' : meta.desc || ''))}" placeholder="Description (what it is, how to use it)" aria-label="Description" style="flex:2 1 300px"></div>
+      <p class="sm">Category</p>${catPicker(draftCat)}
+      <p class="sm" style="margin-top:8px">Tags</p><div class="row">${draftTags.map(tg => tagChip(tg, true, 'data-dtagrm')).join('')}<input id="schemtags" placeholder="add tags, comma separated" aria-label="Add tags" style="flex:1 1 200px"></div>
+      ${topTags.length ? `<p class="sm" style="margin:6px 0 2px">Popular: ${topTags.filter(([tg]) => !draftTags.includes(tg)).slice(0, 12).map(([tg]) => tagChip(tg, false, 'data-dtagadd')).join(' ')}</p>` : ''}
+      <div class="row" style="margin-top:8px">${schemDraft ? '<button class="pri" id="schemsave">Share with team</button><button id="schemcancel">Discard</button>' : '<button class="pri" id="schemupd">Save details</button><button id="schemeditx">Cancel</button>'}</div></div>` : '';
+  const c = catOf(schemDraft ? draftCat : meta?.cat || 'other');
+  const viewer = t ? `<div class="card schemview" style="margin-top:14px;--c:${c[2]}"><div class="row" style="justify-content:space-between"><div><span class="catbadge" style="--c:${c[2]}">${icon(idIdx.get(c[3]))}${esc(c[1])}</span><h3 style="margin-top:6px">${esc(meta ? meta.name : t.name || 'New template')}</h3><p class="sm">${t.size.join(' × ')} · ${fmt(t.blocks.length)} blocks · ${t.mats.length} kinds${meta ? ` · shared by ${esc(meta.by)}, ${ago(meta.at)}` : ''}</p>${meta?.desc ? `<p>${esc(meta.desc)}</p>` : ''}${meta?.tags?.length ? `<div class="row">${meta.tags.map(tg => tagChip(tg, tg === schemTag)).join('')}</div>` : ''}</div>
+    <div class="row"><button class="sm" id="schemrot">Rotate</button><button id="schemcopy">Copy template</button><button id="schemplan">Plan materials</button>${own && !schemEdit ? '<button id="schemedit">Edit details</button><button id="schemdel">Delete</button>' : ''}</div></div>
+    ${form}
+    <div class="fig" style="min-height:380px;margin:10px 0;background:radial-gradient(circle,var(--panel2),var(--panel));border-radius:10px"><canvas id="schemcv" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    <h3>Materials</h3>${matsHtml(t.mats)}</div>` : '';
+  return `<h2>Schematics</h2><p class="lede">Share Copy Paste Gadget builds. In game, put your Copy Paste Gadget or template in a Template Manager, press <b>Copy</b>, then paste here or upload a saved file. To build one, press Copy template here and use <b>Paste</b> in the Template Manager.</p>
+  <div class="card"><h3>Add a template</h3><textarea id="schemtext" rows="3" style="width:100%;font:12px ui-monospace,monospace;margin-top:6px" placeholder='Paste the Template Manager text here: {"header":…,"body":"…"}' aria-label="Template text"></textarea>
+  <div class="row" style="margin-top:6px"><button class="pri" id="schemparse">Preview</button><label class="row sm">or upload a file <input type="file" id="schemfile" accept=".json,.txt,.template" aria-label="Template file"></label></div>${schemMsg ? `<p><b>${esc(schemMsg)}</b></p>` : ''}${alertMsg ? `<p><b>${esc(alertMsg)}</b></p>` : ''}</div>
+  ${viewer}
+  <div class="row" style="justify-content:space-between;margin-top:18px"><h3>Team library (${all.length})</h3><input type="search" id="schemq" value="${esc(schemQ)}" placeholder="Search names, tags, builders…" aria-label="Search schematics" style="flex:0 1 320px"></div>
+  <div class="catpick" style="margin:10px 0"><button class="catbtn" data-scat="" aria-pressed="${!schemCat}" style="--c:var(--acc)">All <span class="sm">${all.length}</span></button>${SCAT.filter(([k]) => catCount.has(k) || k === schemCat).map(([k, l, col, ic]) => `<button class="catbtn" data-scat="${k}" aria-pressed="${schemCat === k}" style="--c:${col}">${icon(idIdx.get(ic))}${esc(l)} <span class="sm">${catCount.get(k) || 0}</span></button>`).join('')}</div>
+  ${topTags.length ? `<div class="row" style="margin-bottom:10px">${topTags.map(([tg, n]) => tagChip(tg, tg === schemTag) + `<span class="sm" style="margin:0 6px 0 -2px">${n}</span>`).join('')}${schemTag ? '<button class="sm" data-stag="">Clear tag</button>' : ''}</div>` : ''}
+  <div class="sgal">${list.map(x => { const cc = catOf(x.cat || 'other'); const top = (x.mats || [])[0]; return `<button class="scard" data-schem="${esc(x.id)}" aria-current="${schemSel?.meta?.id === x.id}" style="--c:${cc[2]}"><span class="catbadge" style="--c:${cc[2]}">${icon(idIdx.get(cc[3]))}${esc(cc[1])}</span><b>${esc(x.name)}</b><span class="sm">${(x.size || []).join('×')} · ${fmt(x.blocks || 0)} blocks · ${esc(x.by)}</span><span class="row">${(x.tags || []).slice(0, 4).map(tg => `<span class="ttag sm" style="--h:${tagHue(tg)}">#${esc(tg)}</span>`).join('')}</span>${top ? `<span class="sm">Mostly ${esc(idIdx.has(top[0]) ? D.items[idIdx.get(top[0])][1] : top[0])}</span>` : ''}</button>` }).join('') || `<p class="empty">${all.length ? 'Nothing matches these filters.' : 'No schematics yet. Share the first one!'}</p>`}</div>`;
+}
+const CHUNK = 120000;
+async function schemSave() {
+  const t = schemDraft; if (!t) return;
+  const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const parts = Math.ceil(t.text.length / CHUNK);
+  const meta = {id, name: ($('schemname')?.value || t.name || 'Template').trim().slice(0, 80), desc: ($('schemdesc')?.value || '').trim().slice(0, 400), cat: draftCat || 'other', tags: [...draftTags, ...cleanTags($('schemtags')?.value || '')].slice(0, 12), by: me(), at: Date.now(), size: t.size, blocks: t.blocks.length, mats: t.mats.slice(0, 40), parts, len: t.text.length};
+  for (let i = 0; i < parts; i++) {
+    const rec = {id: id + '_' + i, i, t: t.text.slice(i * CHUNK, (i + 1) * CHUNK)};
+    if (db && online) await db.doc('worlds/' + world() + '/schemparts/' + rec.id).set(rec).catch(e => { schemMsg = 'Upload failed: ' + e.message });
+    else localParts[rec.id] = rec.t;
+  }
+  schems[id] = meta; write('schem', id, meta);
+  schemSel = {meta, parsed: t}; schemDraft = null; schemMsg = 'Shared with your team.'; render(); setTimeout(drawSchem);
+}
+async function schemOpen(id) {
+  const meta = schems[id]; if (!meta) return;
+  schemDraft = null; schemEdit = false; schemSel = {meta, parsed: null}; schemMsg = 'Loading…'; render();
+  try {
+    let text = '';
+    for (let i = 0; i < meta.parts; i++) {
+      if (db && online) { const sn = await db.doc('worlds/' + world() + '/schemparts/' + id + '_' + i).get(); text += sn.exists ? sn.data().t : '' }
+      else text += localParts[id + '_' + i] || '';
+    }
+    schemSel = {meta, parsed: await parseTemplate(text)}; schemMsg = '';
+  } catch (e) { schemMsg = 'Couldn’t open it: ' + e.message }
+  render(); setTimeout(drawSchem);
+}
+
+// ---------------- AE2: pattern book (patterns a target needs, from the real recipe tree) + guide
+let aeTab = ls.get('atm10.aetab', 'patterns'), aeTarget = ls.get('atm10.aetarget', 'ae2:controller'), aeQty = +ls.get('atm10.aeqty', '1') || 1, aeFrom = ls.get('atm10.aefrom', ''), aeShowDone = true;
+// [[ns:id]] in guide text becomes a clickable item chip
+const ref = id => { const i = idIdx.get(id); return i == null ? `<span class="tag">${esc(id)}</span>` : `<button class="chip ichip" data-go="${i}">${icon(i)}${esc(D.items[i][1])}</button>` };
+const gtext = s => s.replace(/\[\[([a-z0-9_.:\/-]+)\]\]/g, (_, id) => ref(id));
+function patternMode(ri) {
+  const r = D.recipes[ri], t = D.types[r[0]][0];
+  if (/crafting_shaped$|crafting_shapeless$/.test(t)) return {k: 'craft', label: 'Crafting pattern', where: 'Pattern Provider next to Molecular Assemblers'};
+  if (/smithing/.test(t)) return {k: 'smith', label: 'Smithing pattern', where: 'Molecular Assembler (smithing mode)'};
+  if (/:stonecutting$/.test(t)) return {k: 'stone', label: 'Stonecutting pattern', where: 'Molecular Assembler (stonecutting mode)'};
+  const mod = D.mods.find(m => m[0] === t.split(':')[0]);
+  return {k: 'proc', label: 'Processing pattern', where: (mod ? mod[1] + ' · ' : '') + D.types[r[0]][1]};
+}
+function vAe2() {
+  const tabs = `<div class="tabs2"><button data-aetab="patterns" class="${aeTab === 'patterns' ? 'pri' : ''}">Pattern book</button><button data-aetab="guide" class="${aeTab === 'guide' ? 'pri' : ''}">AE2 guide</button></div>`;
+  return `<h2>Applied Energistics 2</h2><p class="lede">Plan the autocrafting patterns your ME system needs, straight from ATM10's real recipes, and learn how channels, P2P tunnels, storage and crafting CPUs work.</p>${tabs}${aeTab === 'guide' ? aeGuide() : aePatterns()}`;
+}
+function aePatterns() {
+  const ps = Object.values(projects).sort((a, b) => b.at - a.at);
+  const fromP = aeFrom && projects[aeFrom];
+  const p = fromP ? fromP : {targets: [[aeTarget, aeQty]], choice: {}, base: {}, expand: {}, got: {}};
+  const ti = idIdx.get(aeTarget);
+  const {steps} = plan(p);
+  const list = [...steps.keys()].reverse().map(ri => ({ri, m: patternMode(ri), id: 'pat_' + docId(D.recipes[ri][1])}));
+  const cnt = k => list.filter(x => x.m.k === k).length, done = list.filter(x => isDone(x.id)).length;
+  const machines = new Map(); list.filter(x => x.m.k === 'proc').forEach(x => machines.set(x.m.where, (machines.get(x.m.where) || 0) + 1));
+  const shown = list.filter(x => aeShowDone || !isDone(x.id));
+  const allEncoded = Object.values(marks).filter(m => m.done && m.id.startsWith('pat_')).length;
+  return `<div class="card"><div class="tools">
+    <select id="aefrom" aria-label="Source"><option value="">One item…</option>${ps.map(x => `<option value="${esc(x.id)}" ${x.id === aeFrom ? 'selected' : ''}>Crafting plan: ${esc(x.name)}</option>`).join('')}</select>
+    ${fromP ? '' : `<input id="aeq" type="search" list="aelist" value="${esc(ti != null ? D.items[ti][1] : aeTarget)}" aria-label="Item to autocraft" style="flex:2 1 260px"><datalist id="aelist"></datalist><input id="aeqty" type="number" min="1" max="100000" value="${aeQty}" aria-label="Amount" style="width:110px">`}
+    <label class="chk"><input type="checkbox" id="aeshow" ${aeShowDone ? 'checked' : ''}> Show encoded</label></div>
+    <p class="sm">Uses the same recipe choices and “treat as raw” settings as the crafting planner${fromP ? '' : ' (raw materials like ingots and logs are left out: autocraft those separately if you want)'}. Your team has ticked ${allEncoded} pattern${allEncoded === 1 ? '' : 's'} as encoded in total.</p>
+    <div class="row" style="margin-top:6px">${ti != null && !fromP ? icon(ti) : ''}<b>${list.length} pattern${list.length === 1 ? '' : 's'} needed</b><span class="sm">· ${cnt('craft')} crafting · ${cnt('proc')} processing${cnt('smith') ? ' · ' + cnt('smith') + ' smithing' : ''}${cnt('stone') ? ' · ' + cnt('stone') + ' stonecutting' : ''} · ${done} encoded</span></div>
+    <div class="bar" style="margin:8px 0"><i style="width:${list.length ? 100 * done / list.length : 0}%"></i></div>
+    ${machines.size ? `<p class="sm">Machines your processing patterns need a Pattern Provider on: ${[...machines].map(([w, n]) => `<span class="tag">${esc(w)} ×${n}</span>`).join(' ')}</p>` : ''}</div>
+  <div class="recs" style="margin-top:12px">${shown.map(x => {
+    const r = D.recipes[x.ri], multi = r[3].some(s => s && slotItems(s).length > 1), ins = r[3].filter(Boolean).length, extraOut = r[2].length > 1;
+    const tips = [x.m.k === 'craft' && multi ? 'Tick <b>Substitutions</b> when encoding so any item from the tag works.' : '', x.m.k === 'proc' && ins > 1 ? 'Turn on <b>Blocking mode</b> on the provider so batches don’t mix.' : '', x.m.k === 'proc' && extraOut ? 'Machine has extra outputs: put only the main output in the pattern, or all of them if every craft gives them.' : '', x.m.k === 'proc' ? 'Results must come back into ME: let the machine push into the Pattern Provider, or add an import bus/interface.' : ''].filter(Boolean);
+    return `<div class="patcard ${isDone(x.id) ? 'enc' : ''}"><div class="row" style="justify-content:space-between"><span class="pill ${x.m.k}">${esc(x.m.label)}</span><label class="chk"><input type="checkbox" data-pat="${esc(x.id)}" data-label="${esc(slotLabel(r[2][0] || [0]))} pattern" ${isDone(x.id) ? 'checked' : ''}> Encoded${isDone(x.id) ? ` <span class="sm">· ${esc(marks[x.id].by)}</span>` : ''}</label></div>
+      <p class="sm" style="margin:4px 0">${esc(x.m.where)} · ${fmt(steps.get(x.ri))} craft${steps.get(x.ri) > 1 ? 's' : ''} for this plan</p>${recipeHtml(x.ri)}${tips.length ? `<ul class="sm" style="margin:6px 0 0;padding-left:18px">${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}</div>` }).join('') || '<p class="empty">Nothing to encode: everything in this plan is a raw material. Pick something craftable.</p>'}</div>`;
+}
+const AE_GUIDE = [
+ ['Getting started', `AE2 starts with certus quartz. Find a meteorite with the [[ae2:meteorite_compass]]; the [[ae2:mysterious_cube]] in its centre holds the four Inscriber presses ([[ae2:silicon_press]], [[ae2:logic_processor_press]], [[ae2:calculation_processor_press]], [[ae2:engineering_processor_press]]), and meteorites have budding certus quartz.
+Grow quartz on budding blocks: [[ae2:flawless_budding_quartz]] never wears out but can't be picked up whole; the cheaper budding types degrade a step each time they grow a crystal. A powered [[ae2:growth_accelerator]] next to them speeds it up a lot.
+Put [[ae2:certus_quartz_crystal]] in a [[ae2:charger]] to get [[ae2:charged_certus_quartz_crystal]]. Charged certus + redstone + nether quartz dropped in water make [[ae2:fluix_crystal]]. The [[ae2:inscriber]] makes the three processors: [[ae2:logic_processor]] (gold), [[ae2:calculation_processor]] (certus), [[ae2:engineering_processor]] (diamond), each from its printed circuit + printed [[ae2:silicon]] + redstone. ExtendedAE's [[extendedae:ex_inscriber]] and [[extendedae:ex_charger]] do it in bulk.`],
+ ['Power', `Everything runs on AE power. An [[ae2:energy_acceptor]] turns FE from any generator into AE (2 FE = 1 AE). Buffer it with [[ae2:energy_cell]], [[ae2:dense_energy_cell]] or MEGA's [[megacells:mega_energy_cell]] so the network survives spikes, like a big crafting job starting. Applied Flux's [[appflux:flux_accessor]] lets the network store and hand out FE.`],
+ ['Channels: the rule everything hangs on', `Most devices (terminals, buses, drives, interfaces, pattern providers, P2P tunnels) each need one <b>channel</b> back to the [[ae2:controller]]. Cables and their limits:
+• [[ae2:fluix_glass_cable]], [[ae2:fluix_covered_cable]], [[ae2:fluix_smart_cable]]: <b>8 channels</b>. Smart cables light up to show channel use: great for debugging.
+• [[ae2:fluix_covered_dense_cable]], [[ae2:fluix_smart_dense_cable]]: <b>32 channels</b>, but you can only attach devices to normal cables, so dense is your “trunk” and normal cable is the “branch”.
+• Each face of the controller sends out 32 channels. The controller can be a multiblock (up to 7×7×7) for more faces, but no block of it may have controller neighbours on all three axes.
+• A network with no controller (“ad-hoc”) carries at most 8 devices.
+• Channels take the shortest path. If a branch steals channels from another, block it with a [[ae2:cable_anchor]] or redesign the trunk. Devices showing “no channel” or flickering means a cable segment is over its limit.
+• [[ae2:quartz_fiber]] shares power between two networks without merging them (no channels pass). Placing a part between two cables also keeps networks separate: the basis of subnetworks.`],
+ ['P2P tunnels', `P2P tunnels are pairs of parts on ME cable that carry something from one <b>input</b> to one or many <b>outputs</b> through your network, without pipes. Craft the [[ae2:me_p2p_tunnel]], then right-click it with an item to change its type:
+• <b>ME P2P</b> ([[ae2:me_p2p_tunnel]]): carries up to 32 channels from the input side to the output side. The classic use: send a full dense bundle of channels into a distant room using just one channel on the main trunk. The input end needs its own cable with the channels; the outputs hand them out.
+• <b>Item</b> [[ae2:item_p2p_tunnel]] (attune with a chest/hopper): items inserted into the input come out of the outputs. Great for feeding a machine from several sides or across a base.
+• <b>Fluid</b> [[ae2:fluid_p2p_tunnel]] (a bucket), <b>Energy</b> [[ae2:fe_p2p_tunnel]] (a battery or FE item; moves huge amounts of FE with no loss), <b>Redstone</b> [[ae2:redstone_p2p_tunnel]] (redstone dust), <b>Light</b> [[ae2:light_p2p_tunnel]] (torch/glowstone).
+<b>Linking:</b> shift-right-click the input with a [[ae2:memory_card]] to copy its frequency, then right-click each output. The input is the one you shift-clicked first; outputs show the same frequency. Each P2P part uses one channel on the network it sits on; the ME P2P output then carries its own 32.
+<b>Tip:</b> a Pattern Provider + item P2P is a neat way to feed a machine that's far from your ME system.`],
+ ['Storage', `Cells go in an [[ae2:drive]] (10 cells) or [[ae2:chest]] (1). ExtendedAE's [[extendedae:ex_drive]] holds more per block.
+• Item cells ([[ae2:item_storage_cell_1k]] … [[ae2:item_storage_cell_256k]]) hold up to <b>63 different item types</b> each; every type uses some of the cell's bytes, so a few huge stacks fit better than many small ones.
+• Fluid cells ([[ae2:fluid_storage_cell_1k]] and up), chemical cells from Applied Mekanistics ([[appmek:chemical_storage_cell_1k]]), FE cells from Applied Flux.
+• MEGA Cells goes far bigger: [[megacells:item_storage_cell_1m]] up to [[megacells:item_storage_cell_256m]], and the [[megacells:bulk_item_cell]] stores near-unlimited amounts of <b>one</b> item: perfect for cobblestone or Mystical essences.
+• A [[ae2:storage_bus]] on a chest, drawer or barrel makes it part of the network. Set priorities so items go where you want (higher priority fills first), and partition cells/buses to whitelist items.`],
+ ['Getting items in and out', `[[ae2:import_bus]] pulls from an inventory, [[ae2:export_bus]] pushes into one, [[ae2:interface]] keeps a set stock available to pipes and machines. Upgrade them with cards:
+• [[ae2:speed_card]] moves more per operation, [[ae2:capacity_card]] adds filter slots, [[ae2:fuzzy_card]] ignores damage/NBT, [[ae2:redstone_card]] adds redstone control, [[ae2:inverter_card]] flips a filter to a blacklist.
+• [[ae2:crafting_card]] in an export bus or interface: if the item runs out, it asks the network to craft more.
+• [[ae2:level_emitter]]: gives a redstone signal when stock crosses a number, and with a crafting card it can trigger an “emit to craft” setup for machines that just run on redstone.
+• [[ae2:void_card]] (overflow destruction) in a cell voids excess so farms never back up. [[ae2:equal_distribution_card]] spreads items evenly.
+• [[merequester:requester]] (ME Requester) keeps chosen items stocked by auto-requesting crafts: “always have 1,000 of these”.`],
+ ['Autocrafting, step by step', `1. Build a <b>crafting CPU</b>: a multiblock of [[ae2:crafting_unit]] with at least one crafting storage ([[ae2:1k_crafting_storage]] … [[ae2:256k_crafting_storage]], or MEGA's [[megacells:1m_crafting_storage]]) and optionally [[ae2:crafting_accelerator]] co-processors. Storage limits how big a job can be; co-processors let it do more steps at once. Each CPU runs one job at a time, so build several for parallel jobs. Add a [[ae2:crafting_monitor]] to watch it. ExpandedAE adds bigger co-processors.
+2. Encode patterns in the [[ae2:pattern_encoding_terminal]] on [[ae2:blank_pattern]]s:
+• <b>Crafting</b> mode, for crafting-table recipes, makes a [[ae2:crafting_pattern]]. It runs in a [[ae2:molecular_assembler]] placed against a Pattern Provider. Turn on <b>Substitutions</b> to accept any item from a tag (any planks, any ingot of the type).
+• <b>Processing</b> mode, for any machine (furnace, crusher, Mekanism, MI…), makes a [[ae2:processing_pattern]]. You list exactly what goes in and what comes back.
+• Smithing and stonecutting modes also run in assemblers.
+3. Put patterns in a [[ae2:pattern_provider]] (9 patterns), [[extendedae:ex_pattern_provider]] (36), [[expandedae:exp_pattern_provider]] or [[megacells:mega_pattern_provider]]. A provider pushes ingredients into whatever it faces: a machine, or the assemblers around it.
+4. Results must get back into ME. Most machines can push their output back into the provider; otherwise use an import bus on the machine's output or an interface.
+5. <b>Blocking mode</b> (on the provider) waits until the machine is empty before sending the next batch. Use it for machines with several inputs, so two recipes never mix.
+ExtendedAE's <b>Assembler Matrix</b> ([[extendedae:assembler_matrix_frame]], [[extendedae:assembler_matrix_pattern]], [[extendedae:assembler_matrix_crafter]], [[extendedae:assembler_matrix_speed]]) is a compact multiblock that replaces walls of assemblers for crafting patterns. The [[extendedae:pattern_modifier]] multiplies or divides patterns in bulk, and the [[extendedae:ex_pattern_access_part]] shows every provider's patterns in one place.`],
+ ['Wireless and long distance', `[[ae2:wireless_access_point]] + [[ae2:wireless_terminal]] / [[ae2:wireless_crafting_terminal]] for access on the go; AE2WTLib's [[ae2wtlib:wireless_universal_terminal]] combines them all. The Infinity Booster's [[aeinfinitybooster:infinity_card]] in an access point removes the range limit, and the [[aeinfinitybooster:dimension_card]] works across dimensions.
+To connect two networks far apart, build a Quantum Network Bridge at each end: a 3×3 ring of [[ae2:quantum_ring]] around a [[ae2:quantum_link]], with a matching pair of [[ae2:quantum_entangled_singularity]] in the two links. It carries channels like a dense cable, but both ends must be chunk-loaded.`],
+ ['When it breaks', `• <b>“Device is missing channel”</b>: a cable segment carries more than 8 (or 32) channels. Use smart cable to see where, add dense trunks, or use an ME P2P.
+• <b>Crafting job stuck</b>: a processing pattern's output never comes back (no return path), the machine is full or jammed, the pattern lists an output the machine doesn't always give, or blocking mode is waiting on leftovers in the machine.
+• <b>“Missing” items in the plan</b>: check the substitutions setting, and that every intermediate has a pattern. The Pattern book tab here lists all of them for a target.
+• <b>Network flickering or offline</b>: not enough power or buffer; add energy cells.
+• AE2's [[ae2:network_tool]] shows a network's devices, and the ATM10 pack includes AE2 Network Analyzer to visualise channels.`]
+];
+function aeGuide() {
+  return `<div class="scroll row" style="margin:8px 0 14px">${AE_GUIDE.map(([h], i) => `<a class="chip" href="#ae2" data-aejump="${i}">${esc(h)}</a>`).join('')}</div>` +
+    AE_GUIDE.map(([h, body], i) => `<div class="card aeg" id="aeg${i}" style="margin-bottom:12px"><h3>${esc(h)}</h3>${body.split('\n').map(par => `<p>${gtext(par)}</p>`).join('')}</div>`).join('') +
+    `<p class="sm">Written for AE2 19.2 and the add-on versions in your ATM10 instance; item links open each item's real recipe in this pack.</p>`;
+}
+
+// ---------------- Create: guide, contraption builds, recipes by machine
+let crTab = ls.get('atm10.crtab', 'guide'), crMachine = ls.get('atm10.crm', 'create:mixing'), crQ = '', crShown = 60;
+const CR_MACHINES = {
+  'create:crushing': ['create:crushing_wheel', 'Two Crushing Wheels spinning towards each other; drop items on top.'],
+  'create:milling': ['create:millstone', 'Feed items into the top of a powered Millstone.'],
+  'create:mixing': ['create:mechanical_mixer', 'Mechanical Mixer above a Basin. Some need a Blaze Burner under the Basin.'],
+  'create:compacting': ['create:mechanical_press', 'Mechanical Press above a Basin (with heat if the recipe says so).'],
+  'create:pressing': ['create:mechanical_press', 'Mechanical Press over a Depot or a belt.'],
+  'create:deploying': ['create:deployer', 'Deployer holding the second item, aimed at the first on a Depot or belt.'],
+  'create:filling': ['create:spout', 'Spout over a Depot or belt, fed with the fluid.'],
+  'create:emptying': ['create:item_drain', 'Drop items onto an Item Drain; pipe the fluid out.'],
+  'create:splashing': ['create:encased_fan', 'Bulk Washing: an Encased Fan blowing through water onto the items.'],
+  'create:haunting': ['create:encased_fan', 'Bulk Haunting: an Encased Fan blowing through soul fire.'],
+  'create:cutting': ['create:mechanical_saw', 'Mechanical Saw facing up, items on top or on a belt under it.'],
+  'create:mechanical_crafting': ['create:mechanical_crafter', 'A grid of Mechanical Crafters matching the recipe shape.'],
+  'create:sequenced_assembly': ['create:precision_mechanism', 'A belt line with the steps in order (deployers, spouts, presses, saws), looping the part back as needed.'],
+  'create:item_application': ['create:andesite_casing', 'Right-click the block with the item (or use a Deployer).'],
+  'create:sandpaper_polishing': ['create:sand_paper', 'Hold sandpaper in the off hand with the item, or use a Deployer holding sandpaper.'],
+  'createaddition:charging': ['createaddition:tesla_coil', 'Crafts & Additions Tesla Coil over a Depot or belt, powered with FE.'],
+  'createaddition:rolling': ['createaddition:rolling_mill', 'Crafts & Additions Rolling Mill: makes rods and wires.'],
+  'create_enchantment_industry:grinding': ['create_enchantment_industry:mechanical_grindstone', 'Mechanical Grindstone (Enchantment Industry): grinds items and enchantments into experience.'],
+  'create_enchantment_industry:infusing': ['create_enchantment_industry:blaze_enchanter', 'Blaze Enchanter infusing with liquid experience.'],
+  'create_dragons_plus:ending': ['create:encased_fan', 'Dragons Plus Bulk Ending: a fan blowing through dragon’s breath.'],
+  'create_dragons_plus:freezing': ['create:encased_fan', 'Dragons Plus Bulk Freezing: a fan blowing through powder snow.'],
+  'create_aquatic_ambitions:channeling': ['create_aquatic_ambitions:mechanical_conduit', 'Aquatic Ambitions Mechanical Conduit channeling.']
+};
+const CR_GUIDE = [
+ ['Rotation, speed and stress', `Everything in Create runs on <b>rotation</b>. Sources (water wheels, windmills, steam engines, motors) make it; shafts, cogs and belts carry it; machines use it.
+• <b>Speed</b> (RPM) sets how fast machines work, up to 256 RPM. A [[create:large_cogwheel]] meshed with a small [[create:cogwheel]] doubles or halves speed. [[create:encased_chain_drive]] carries rotation sideways, the [[create:adjustable_chain_gearshift]] changes speed with redstone, and the brass [[create:rotation_speed_controller]] sets an exact speed.
+• <b>Stress</b> (SU) is the power budget. Each source gives a stress capacity, and each machine takes a stress impact that grows with its speed. Go over the capacity and the whole network <b>overstresses</b> and stops.
+• See it all with [[create:goggles]] (engineer's goggles: look at any kinetic block), or place a [[create:stressometer]] and [[create:speedometer]] in the line.
+• [[create:gearbox]] turns rotation 90°, [[create:clutch]] cuts it with redstone, [[create:gearshift]] reverses it with redstone, and the [[create:sequenced_gearshift]] runs timed instructions: great for contraptions that move out and back.`],
+ ['Power sources', `• [[create:water_wheel]] / [[create:large_water_wheel]]: free, steady power from flowing water. Fine for an early base.
+• [[create:windmill_bearing]] with [[create:white_sail]]s (or [[create:sail_frame]]s, or wool) glued to it: more sails, more power, and no water needed.
+• <b>Steam engines</b>, Create's big power: build a boiler from [[create:fluid_tank]]s, put [[create:blaze_burner]]s under it (fed fuel = heated, a [[create:blaze_cake]] = superheated), pump in water with a [[create:mechanical_pump]], and attach [[create:steam_engine]]s to the tank's sides with a shaft in front. Look at the tank with goggles: it tells you whether heat, water or size is the limit. Bigger boilers and more heat run more engines.
+• Crafts & Additions: [[createaddition:electric_motor]] turns FE into rotation, and the [[createaddition:alternator]] turns rotation into FE. Link them with [[createaddition:connector]]s and wire, and store FE in an [[createaddition:accumulator]].
+• [[create:hand_crank]] for testing; [[create:creative_motor]] only in creative.`],
+ ['Processing machines', `• [[create:crushing_wheel]] pair (spinning inward) and [[create:millstone]]: grind ores and blocks. Crushing raw ore gives crushed ore plus a chance of bonus, then washing gives extra nuggets: Create's ore doubling.
+• [[create:mechanical_press]]: on a [[create:depot]] or belt it flattens (plates); over a [[create:basin]] it compacts.
+• [[create:mechanical_mixer]] over a [[create:basin]] mixes: alloys like [[create:brass_ingot]], doughs, fluids. A [[create:blaze_burner]] under the basin gives the heat some recipes need (the recipe browser here marks them).
+• [[create:encased_fan]] bulk processing: blowing through <b>water</b> washes, <b>lava</b> smelts (blasting), <b>fire</b> smokes and <b>soul fire</b> haunts. Dragons Plus adds dragon's breath (ending) and powder snow (freezing). Put items on a belt or depot in the airflow.
+• [[create:deployer]]: acts like a player right-clicking with its held item: placing, using, applying. It's the heart of sequenced assembly.
+• [[create:mechanical_saw]] cuts wood (and trees when moving), [[create:spout]] fills items with fluid, [[create:item_drain]] empties them.
+• [[create:mechanical_crafter]]: a grid of crafters for big recipes (bigger than 3×3). Point them so items flow to one crafter, then give them rotation.`],
+ ['Moving items and fluids', `• [[create:belt_connector]]: put belts between two shafts. Items ride along and machines can work on them in passing.
+• Funnels pull items in and out of inventories and belts. [[create:andesite_funnel]] is basic; [[create:brass_funnel]] takes a filter and stack size. [[create:chute]]s drop items down; [[create:smart_chute]] filters.
+• [[create:brass_tunnel]] on a belt splits items between outputs (round robin, prefer nearest and more). [[create:mechanical_arm]] picks up from and drops into up to many targets in range.
+• Use [[create:filter]] / [[create:attribute_filter]] items in filter slots. [[create:content_observer]] (smart observer) and [[create:stockpile_switch]] (threshold switch) give redstone signals from what's in a belt or inventory.
+• Fluids: [[create:fluid_pipe]] + [[create:mechanical_pump]] (it pushes in the direction it faces, faster with more RPM), [[create:fluid_tank]]s to store, [[create:fluid_valve]] to cut flow. The [[create:hose_pulley]] drains and fills big bodies of liquid, and treats very large lakes or oceans as endless.`],
+ ['Create 6 logistics: packages and orders', `Create 6 added an automated ordering system:
+• A [[create:packager]] on an inventory wraps items into a cardboard package with an address. [[create:package_frogport]]s on a [[create:chain_conveyor]] throw and catch packages between places; trains carry them far using [[create:white_postbox]]es at stations.
+• [[create:stock_link]]s tie inventories into one logistics network; the [[create:stock_ticker]] (with a seated blaze helper) lets you browse everything and order items, which arrive as packages.
+• The [[create:factory_gauge]] chains production: put one on a packager, tell it what to make and from what, link gauges together, and it requests ingredients and keeps a target amount in stock. The [[create:redstone_requester]] orders a set list on a redstone pulse, and the [[create:repackager]] merges split packages.`],
+ ['Contraptions', `A <b>contraption</b> is a group of blocks that moves together. Tools that move them:
+• [[create:mechanical_piston]] (pushes in a line, made longer with [[create:piston_extension_pole]]), [[create:mechanical_bearing]] (rotates), [[create:gantry_carriage]] on a [[create:gantry_shaft]] (slides along the shaft, speed and direction from the shaft), [[create:rope_pulley]] (up and down), [[create:elevator_pulley]] (player lifts with floors), [[create:cart_assembler]] (minecart contraptions).
+• Blocks join the contraption if they are attached: use [[create:super_glue]] (drag an area), [[create:linear_chassis]] / [[create:radial_chassis]] (with slime on their faces), or naturally sticky blocks like slime.
+• <b>Actors</b> do work while moving: [[create:mechanical_drill]], [[create:mechanical_saw]], [[create:mechanical_harvester]], [[create:mechanical_plough]], [[create:deployer]], [[create:mechanical_roller]] (paves and fills paths). Chests and barrels on the contraption store what they collect; a [[create:portable_storage_interface]] unloads them into a stationary one when the contraption stops next to it.
+• [[create:contraption_controls]] switch the actors on or off while moving, and a [[create:sequenced_gearshift]] or redstone makes the contraption go out and come back.`],
+ ['Trains', `Place [[create:track]], build a train on it with a [[create:railway_casing]] bogey, [[create:controls]] and any blocks glued together, then assemble it at a [[create:track_station]]. Write a [[create:schedule]] (go to station, wait for cargo or time, repeat) and hand it to a seated conductor (a mob or a blaze in a [[create:blaze_burner]]) for automatic runs. [[create:track_signal]]s split track into blocks so several trains can share lines safely. Portable storage and fluid interfaces load and unload trains at stations.`],
+ ['Add-ons in ATM10', `• <b>Crafts & Additions</b>: electricity ([[createaddition:electric_motor]], [[createaddition:alternator]], [[createaddition:tesla_coil]] for charging, [[createaddition:rolling_mill]] for rods and wire, [[createaddition:accumulator]]).
+• <b>Enchantment Industry</b>: liquid experience, the [[create_enchantment_industry:mechanical_grindstone]] to turn items and enchantments into XP, and the [[create_enchantment_industry:blaze_enchanter]] to enchant automatically.
+• <b>Dragons Plus</b>: new fan processing (ending, freezing) and dye fluids. <b>Aquatic Ambitions</b>: the [[create_aquatic_ambitions:mechanical_conduit]] and underwater materials. <b>Hypertube</b>: [[create_hypertube:hypertube]] networks that fly players between places. <b>Copycats+</b>: shape-shifting [[copycats:copycat_block]]s.
+• Plus Create integrations for Sophisticated Backpacks and Storage (backpacks and chests work on contraptions).`]
+];
+const CR_BUILDS = [
+ ['Automatic cobblestone (and more)', 'Early', ['create:mechanical_drill', 'create:andesite_funnel', 'create:shaft', 'create:water_wheel'],
+  `Make a normal water + lava cobblestone generator. Put a [[create:mechanical_drill]] facing the spot where cobblestone forms and power it with a [[create:water_wheel]] or crank. The drill breaks each block as it appears.
+Drops fall on the floor unless something catches them: put the drill on top of a chest, or run a belt under the drop with an [[create:andesite_funnel]] into a chest.
+Next steps: feed cobblestone into [[create:crushing_wheel]]s for gravel → sand → (milling) clay and ores, or wash gravel with a fan for flint and iron nuggets.`],
+ ['Ore doubling line', 'Early–mid', ['create:crushing_wheel', 'create:encased_fan', 'create:belt_connector', 'create:brass_funnel'],
+  `1. Chest of raw ore → funnel onto a belt that drops into a pair of [[create:crushing_wheel]]s (spinning inward, fairly high RPM).
+2. Crushed ore falls onto a belt that passes in front of an [[create:encased_fan]] blowing through a block of water: <b>bulk washing</b> turns crushed ore into nuggets (and bonus byproducts).
+3. Funnel the nuggets into a chest; compact them into ingots, or smelt crushed ore with a fan blowing through lava instead.
+Check stress with goggles: crushing wheels are hungry. Compare yields with Mekanism's 3x/5x processing in the item pages here.`],
+ ['Brass and andesite alloy', 'Early–mid', ['create:mechanical_mixer', 'create:basin', 'create:blaze_burner', 'create:brass_ingot'],
+  `Put a [[create:basin]] on the ground, a [[create:mechanical_mixer]] two blocks above it (it lowers into the basin), and power it.
+[[create:andesite_alloy]] mixes cold. [[create:brass_ingot]] (copper + zinc) needs heat: place a [[create:blaze_burner]] under the basin and feed it any fuel.
+Funnel ingredients in from the side and pull results out with a funnel on the basin's output side. Open the Machines tab here for every mixing recipe, with the heated ones marked.`],
+ ['Steam power plant', 'Mid', ['create:fluid_tank', 'create:blaze_burner', 'create:steam_engine', 'create:mechanical_pump'],
+  `1. Build a square of [[create:fluid_tank]]s (bigger and taller boilers can run more engines).
+2. Put [[create:blaze_burner]]s under the whole bottom of the tank and keep them fed (a funnel or chute of coal; [[create:blaze_cake]]s for superheat).
+3. Pump water in with a [[create:mechanical_pump]] from an endless water source (a [[create:hose_pulley]] in a big lake works).
+4. Place [[create:steam_engine]]s on the tank's sides, each with a [[create:shaft]] in front: that shaft is your output.
+5. Look at the tank with [[create:goggles]]: it shows the boiler level and what's limiting it (heat, water or size). Add burners or water until all engines run.`],
+ ['Tree farm', 'Mid', ['create:mechanical_saw', 'create:mechanical_bearing', 'create:deployer', 'create:super_glue'],
+  `Plant a row of saplings. Build a contraption that moves over them: a [[create:gantry_carriage]] or [[create:mechanical_piston]] carrying [[create:mechanical_saw]]s at trunk height, glued with [[create:super_glue]].
+Saws on a moving contraption fell whole trees. Put a [[create:deployer]] holding saplings on the contraption (or fixed next to each spot) to replant, and use a [[create:sequenced_gearshift]] to sweep out and back on a timer.
+Collect logs with belts and funnels under the farm, or let a chest on the contraption collect them and unload with a [[create:portable_storage_interface]].`],
+ ['Crop harvester', 'Early–mid', ['create:mechanical_harvester', 'create:mechanical_plough', 'create:mechanical_piston', 'create:sequenced_gearshift'],
+  `Lay out a field of crops in a strip. Mount a row of [[create:mechanical_harvester]]s on a [[create:mechanical_piston]] or [[create:gantry_carriage]] contraption just above the crops. Harvesters cut fully grown crops and replant them automatically.
+Use a [[create:sequenced_gearshift]] (extend, wait, retract) or a clock to run it. Drops land on the field: catch them with a chest on the contraption plus a [[create:portable_storage_interface]] at the home position, or with belts at the end of the rows.`],
+ ['Precision mechanisms (sequenced assembly)', 'Mid', ['create:precision_mechanism', 'create:deployer', 'create:mechanical_press', 'create:belt_connector'],
+  `[[create:precision_mechanism]] are made by <b>sequenced assembly</b>: a part goes through several steps in order, several times, as an [[create:incomplete_precision_mechanism]].
+Build a belt, then line up machines over it in the recipe's order (the Machines tab here shows each sequence: e.g. deploy cogwheel → deploy large cogwheel → deploy iron nugget, looped 5 times). Use [[create:deployer]]s for “deploying” steps, a [[create:spout]] for filling and a [[create:mechanical_press]] for pressing. Loop the belt back to the start until the part comes out finished. Sequenced recipes can also randomly fail and give scrap, so filter the output.`],
+ ['Bulk smelting and washing with fans', 'Early', ['create:encased_fan', 'create:depot', 'create:belt_connector'],
+  `An [[create:encased_fan]] blowing through lava (or a lava-filled block) smelts any items in its air stream in bulk; through water it washes; through fire it smokes food. Put items on a belt that passes through the air stream, or drop them on a [[create:depot]] in front of it. It needs no fuel, so it's the cheapest smelter in the game early on. Watch out for items dropped on the ground in the stream: they get processed too.`],
+ ['Mob farm killer', 'Mid', ['create:deployer', 'create:mechanical_arm'],
+  `A [[create:deployer]] holding a sword acts like a player attacking whatever is in front of it, and the kills count as player kills (better drops, XP). Funnel mobs from a spawner or dark room into a 1-wide spot in front of a few deployers on a clock. Collect drops with hoppers or funnels, and use Enchantment Industry's experience tools to bottle the XP.`],
+ ['Ordering network (Create 6)', 'Late', ['create:packager', 'create:stock_ticker', 'create:package_frogport', 'create:factory_gauge'],
+  `Put [[create:packager]]s on your storage chests and connect them with [[create:stock_link]]s. Place a [[create:stock_ticker]] with a blaze to browse and order; ordered items come out as packages. Move packages around the base with [[create:package_frogport]]s on a [[create:chain_conveyor]], or by train with postboxes.
+For automatic production, put a [[create:factory_gauge]] on the packager of each machine, set its recipe and target amount, and link gauges together so one line feeds the next.`]
+];
+function vCreate() {
+  const tabs = `<div class="tabs2"><button data-crtab="guide" class="${crTab === 'guide' ? 'pri' : ''}">How Create works</button><button data-crtab="builds" class="${crTab === 'builds' ? 'pri' : ''}">Contraption builds</button><button data-crtab="machines" class="${crTab === 'machines' ? 'pri' : ''}">Machines &amp; recipes</button></div>`;
+  return `<h2>Create</h2><p class="lede">Create ${'6.0'} and its add-ons in your ATM10 pack: how rotation and stress work, step-by-step contraption builds, and every Create machine's real recipes.</p>${tabs}${crTab === 'builds' ? crBuilds() : crTab === 'machines' ? crMachines() : crGuide()}`;
+}
+function crGuide() {
+  return `<div class="scroll row" style="margin:8px 0 14px">${CR_GUIDE.map(([h], i) => `<a class="chip" href="#create" data-crjump="${i}">${esc(h)}</a>`).join('')}</div>` +
+    CR_GUIDE.map(([h, body], i) => `<div class="card aeg" id="crg${i}" style="margin-bottom:12px"><h3>${esc(h)}</h3>${body.split('\n').map(par => `<p>${gtext(par)}</p>`).join('')}</div>`).join('');
+}
+function crBuilds() {
+  return `<div class="sgal" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))">${CR_BUILDS.map(([h, lvl, parts, body], i) => `<div class="card build"><div class="row" style="justify-content:space-between"><h3>${esc(h)}</h3><span class="pill" style="background:var(--panel2);color:var(--ink)">${esc(lvl)}</span></div>
+    <div class="row" style="margin:6px 0">${parts.map(ref).join('')}</div>${body.split('\n').map(par => `<p>${gtext(par)}</p>`).join('')}
+    <button class="sm" data-crplan="${i}">Plan the parts</button></div>`).join('')}</div><p class="sm">Every linked block opens its real recipe in your pack. “Plan the parts” sends the key parts to the crafting planner.</p>`;
+}
+function crMachines() {
+  const counts = new Map(); D.recipes.forEach(r => { const t = D.types[r[0]][0]; if (CR_MACHINES[t]) counts.set(t, (counts.get(t) || 0) + 1) });
+  const types = Object.keys(CR_MACHINES).filter(t => counts.has(t));
+  const ti = D.types.findIndex(x => x[0] === crMachine), info = CR_MACHINES[crMachine] || [null, ''];
+  const ql = crQ.toLowerCase();
+  const rs = ti < 0 ? [] : D.recipes.map((r, i) => [r, i]).filter(([r]) => r[0] === ti).filter(([r]) => !ql || r[2].concat(r[3]).some(s => s && slotItems(s).some(x => lower[x].includes(ql)))).map(([, i]) => i);
+  return `<div class="catpick" style="margin:6px 0 12px">${types.map(t => `<button class="catbtn" data-crm="${esc(t)}" aria-pressed="${t === crMachine}" style="--c:#d08b3e">${icon(idIdx.get(CR_MACHINES[t][0]))}${esc(D.types.find(x => x[0] === t)?.[1] || t)} <span class="sm">${counts.get(t)}</span></button>`).join('')}</div>
+  <div class="card" style="margin-bottom:12px"><div class="row">${info[0] ? ref(info[0]) : ''}<span>${esc(info[1])}</span></div>
+  <div class="tools" style="margin:8px 0 0"><input type="search" id="crq" value="${esc(crQ)}" placeholder="Filter by item…" aria-label="Filter recipes" style="flex:1"><span class="sm">${rs.length} recipes</span></div></div>
+  <div class="recs">${rs.slice(0, crShown).map(ri => recipeHtml(ri)).join('') || '<p class="empty">No recipes match.</p>'}</div>
+  ${rs.length > crShown ? '<p><button id="crmore">Show more</button></p>' : ''}`;
+}
+
+// ---------------- team
+// ---- progress backup: export to a file / text, import merges (newest change wins)
+let backupMsg = '';
+function backupData() { return JSON.stringify({app: 'hmg-field-book', v: 1, world: world(), at: Date.now(), marks, goals, projects, sfms, schems, parts: localParts}) }
+function backupHtml() {
+  return `<div class="card" style="margin-bottom:14px"><h3>Export &amp; import progress</h3><p class="sm">A progress file holds quest ticks, seeds, bookmarks, goals, crafting plans, SFM scripts and schematics. Importing merges it into this world, keeping whichever change is newer.</p>
+  <div class="row" style="margin-top:8px">${HOSTED ? '<button class="pri" id="bkdown">Download progress file</button>' : ''}<button id="bkcopy">Copy progress as text</button><label class="row sm">Import a file <input type="file" id="bkfile" accept=".json,.txt" aria-label="Progress file"></label></div>
+  <details style="margin-top:8px"><summary class="sm">Or paste progress text</summary><textarea id="bktext" rows="3" style="width:100%;font:12px ui-monospace,monospace" aria-label="Progress text"></textarea><button class="sm" id="bkpaste">Import pasted text</button></details>${backupMsg ? `<p><b>${esc(backupMsg)}</b></p>` : ''}</div>`;
+}
+function mergeBackup(text) {
+  let j; try { j = JSON.parse(text) } catch { backupMsg = 'That isn’t a HMG Field Book progress file.'; render(); return }
+  if (!j || j.app !== 'hmg-field-book') { backupMsg = 'That isn’t a HMG Field Book progress file.'; render(); return }
+  let n = 0;
+  const mergeCol = (src, dst, col) => { for (const [k, v] of Object.entries(src || {})) { if (!v || typeof v !== 'object') continue; const cur = dst[k]; if (!cur || (+v.at || 0) > (+cur.at || 0)) { dst[k] = v; if (col) write(col, k, v); n++ } } };
+  mergeCol(j.marks, marks, 'marks'); mergeCol(j.goals, goals, 'goals'); mergeCol(j.projects, projects, 'projects'); mergeCol(j.sfms, sfms, 'sfm'); mergeCol(j.schems, schems, 'schem');
+  for (const [k, v] of Object.entries(j.parts || {})) if (typeof v === 'string' && !localParts[k]) {
+    localParts[k] = v;
+    if (db && online) db.doc('worlds/' + world() + '/schemparts/' + k).set({id: k, i: +k.split('_').pop() || 0, t: v}).catch(() => {});
+  }
+  if (!(db && online)) saveLocal();
+  backupMsg = `Imported ${n} change${n === 1 ? '' : 's'}${j.world ? ' from world “' + j.world + '”' : ''}.`; render();
+}
+function vTeam() {
+  const gl = Object.values(goals).sort((a, b) => (a.done - b.done) || (b.at - a.at));
+  const bms = Object.values(marks).filter(m => m.done && m.id.startsWith('k_')).map(m => [idIdx.get(m.id.slice(2)), m]).filter(x => x[0] != null);
+  const feed = [...Object.values(marks).filter(m => m.done), ...Object.values(goals).map(g => ({by: g.by, at: g.at, label: 'added goal: ' + g.text, goal: 1})), ...Object.values(projects).map(p => ({by: p.by, at: p.at, label: 'updated plan: ' + p.name, goal: 1}))].sort((a, b) => b.at - a.at).slice(0, 25);
+  const qd = Object.keys(marks).filter(k => k.startsWith('q_') && marks[k].done).length, qt = Q ? Q.reduce((a, c) => a + c.quests.length, 0) : 4893;
+  return `<h2>Team</h2><p class="lede">${HOSTED ? `This copy saves everything in your browser under world “${esc(world())}”. To share progress with friends, export it below and send them the file; they import it and it merges with theirs.` : `Everyone on world code “${esc(world())}” shares quest ticks, seeds, bookmarks, plans and goals. Share this page with friends as <b>Contributor</b> from its Share menu on claude.ai so they can tick things too.`}</p>
+  ${backupHtml()}
+  <div class="cols"><div class="card"><h3>Quest progress</h3><p class="sm">${qd} of ${qt} quests done</p><div class="bar"><i style="width:${100 * qd / qt}%"></i></div>
+  <h3 style="margin-top:18px">Goals</h3><form id="gf" class="tools" style="margin-top:8px"><input id="gt" maxlength="140" placeholder="e.g. Automate allthemodium ingots" aria-label="New goal" style="flex:1"><button>Add</button></form>
+  ${gl.map(g => `<div class="goal ${g.done ? 'dn' : ''}"><input type="checkbox" data-goal="${esc(g.id)}" ${g.done ? 'checked' : ''} aria-label="Done"><span class="t">${esc(g.text)}<br><span class="sm">${esc(g.by)} · ${ago(g.at)}</span></span><button class="sm" data-gdel="${esc(g.id)}">Remove</button></div>`).join('') || '<p class="empty">No goals yet.</p>'}
+  <h3 style="margin-top:18px">Bookmarks</h3><div class="row" style="margin-top:8px">${bms.map(([i, m]) => `<button class="slot" data-go="${i}" data-tip="${esc(D.items[i][1])}" data-tip2="${esc(m.by)}">${icon(i)}</button>`).join('') || '<p class="empty">Bookmark items from their page.</p>'}</div></div>
+  <div class="card"><h3>Recent activity</h3><ul class="feed">${feed.map(f => `<li><b>${esc(f.by)}</b> ${f.goal ? esc(f.label) : 'ticked ' + esc(f.label || f.id)}<span>${ago(f.at)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>'}</ul></div></div>`;
+}
+
+// ---------------- router
+function render() {
+  if (!D) return;
+  const h = location.hash.slice(1) || 'items';
+  const m = /^item-(\d+)$/.exec(h);
+  const v = m ? 'item' : ['items', 'planner', 'quests', 'mystical', 'ae2', 'create', 'sfm', 'schematics', 'team'].includes(h) ? h : 'items';
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (v === 'item' ? 'items' : v)));
+  const focus = document.activeElement?.id, sel = document.activeElement?.selectionStart;
+  const qm = $('qmap'), sx = qm?.scrollLeft, sy = qm?.scrollTop;
+  const keepScroll = view === v && args === h;
+  const y = scrollY;
+  view = v; args = h;
+  $('view').innerHTML = v === 'item' ? vItem(+m[1]) : v === 'items' ? vItems() : v === 'planner' ? vPlanner() : v === 'quests' ? vQuests() : v === 'mystical' ? vMystical() : v === 'ae2' ? vAe2() : v === 'create' ? vCreate() : v === 'sfm' ? vSfm() : v === 'schematics' ? vSchem() : vTeam();
+  if (focus && $(focus)) { const e = $(focus); e.focus(); try { if (sel != null) e.setSelectionRange(sel, sel) } catch {} }
+  if (keepScroll) { scrollTo(0, y); const q2 = $('qmap'); if (q2 && sx != null) { q2.scrollLeft = sx; q2.scrollTop = sy } }
+  if (v === 'quests' && $('qmap')) bindMap();
+  if (v === 'quests' && $('qmap') && (!keepScroll || recenter)) {
+    const q2 = $('qmap'), nodes = [...q2.querySelectorAll('.qn')];
+    const start = nodes.find(n => n.classList.contains('av')) || nodes[0];
+    if (start) { q2.scrollLeft = parseFloat(start.style.left) * qz - q2.clientWidth / 2; q2.scrollTop = parseFloat(start.style.top) * qz - q2.clientHeight / 3 }
+  }
+  recenter = false;
+  if (v === 'items') observeMore();
+  if (v === 'schematics') setTimeout(drawSchem);
+}
+let io = null;
+function observeMore() {
+  io?.disconnect(); const s = $('more'); if (!s) return;
+  io = new IntersectionObserver(es => { if (es[0].isIntersecting && shown < lastRes.length) { const a = shown; shown += 240; $('igrid').insertAdjacentHTML('beforeend', gridCells(a, shown)) } });
+  io.observe(s);
+}
+addEventListener('resize', () => { if (view === 'schematics') drawSchem() });
+addEventListener('hashchange', () => { itype = -1; selQ = ''; render(); if (!/^#item-/.test(location.hash)) return; scrollTo(0, 0) });
+
+// ---------------- events
+const V = $('view');
+V.addEventListener('click', e => {
+  if (e.target.closest('#syncbox > summary')) { syncOpen = !$('syncbox').open; return }
+  const t = e.target.closest('button,a'); if (!t) return;
+  const d = t.dataset;
+  if (dragMoved && t.closest('#qmap')) { dragMoved = false; return }
+  // SFM
+  if (t.id === 'bkdown') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backupData()], {type: 'application/json'})); a.download = 'hmg-field-book-' + world() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return }
+  if (t.id === 'bkcopy') { navigator.clipboard.writeText(backupData()).then(() => { t.textContent = 'Copied: paste it to a friend' }, () => { t.textContent = 'Copy failed' }); return }
+  if (t.id === 'bkpaste') { mergeBackup($('bktext').value); return }
+  if (d.crtab) { crTab = d.crtab; ls.set('atm10.crtab', crTab); render(); return }
+  if (d.crjump != null) { e.preventDefault(); $('crg' + d.crjump)?.scrollIntoView({behavior: 'smooth'}); return }
+  if (d.crm) { crMachine = d.crm; crQ = ''; crShown = 60; ls.set('atm10.crm', crMachine); render(); return }
+  if (t.id === 'crmore') { crShown += 60; render(); return }
+  if (d.crplan != null) { const b = CR_BUILDS[+d.crplan]; const pr = newProject(null); pr.name = 'Create: ' + b[0]; pr.targets = b[2].filter(id => idIdx.has(id)).map(id => [id, 1]); saveProject(pr); location.hash = 'planner'; return }
+  if (d.aetab) { aeTab = d.aetab; ls.set('atm10.aetab', aeTab); render(); return }
+  if (d.aejump != null) { e.preventDefault(); $('aeg' + d.aejump)?.scrollIntoView({behavior: 'smooth'}); return }
+  if (d.sfmnew) { sfmSel = blankSfm(); render(); return }
+  if (d.sfmopen) { sfmSel = {...sfms[d.sfmopen]}; render(); return }
+  if (d.sfmex != null) { const x = SFMX[+d.sfmex]; sfmSel = {id: '', name: x.name, desc: 'SFM example: ' + x.name, code: x.code, by: '', at: 0}; render(); return }
+  if (d.sfmpub) { const x = pubs[d.sfmpub]; if (x) sfmSel = {id: '', name: x.name, desc: x.desc, code: x.code, by: x.by, at: x.at, pubId: x.id}; render(); return }
+  if (t.id === 'sfmpublish') { sfmPublish(); return }
+  if (t.id === 'sfmunpub') { const id = sfmSel?.pubId; if (id && pubs[id]?.by === me()) { delete pubs[id]; db?.doc('sfmpublic/' + id).delete().catch(() => {}); sfmSel = {...sfmSel, pubId: ''}; aiNote = 'Unpublished.' } render(); return }
+  if (d.aiq) { aiAsk(AIQ[d.aiq], t.textContent); return }
+  if (t.id === 'aiclear') { aiTurns = []; aiNote = ''; render(); return }
+  if (t.id === 'aistop') { aiBusy?.abort(); return }
+  if (d.aiapply) { const [ti, ci] = d.aiapply.split(':').map(Number); const code = aiCodeBlocks(aiTurns[ti]?.content || '')[ci]; if (code) { sfmSel = {...sfmFromForm(), code: code.replace(/\n$/, '') + '\n'}; const m = /^\s*NAME\s+"([^"]+)"/im.exec(code); if (m) sfmSel.name = m[1]; aiNote = 'Code placed in the editor. Save it to keep it.'; render() } return }
+  if (t.id === 'sfmsave') { sfmSave(false); return }
+  if (t.id === 'sfmdup') { sfmSave(true); return }
+  if (t.id === 'sfmcopy') { const c = sfmFromForm().code; navigator.clipboard.writeText(c).then(() => { t.textContent = 'Copied! Paste it on the Factory Manager disk' }, () => { $('sfmcode').select(); t.textContent = 'Press Ctrl+C' }); return }
+  if (t.id === 'sfmdel') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Click again to delete'; return } const id = sfmSel?.id; if (id) { delete sfms[id]; write('sfm', id, null) } sfmSel = null; render(); return }
+  // schematics
+  if (d.schem) { schemOpen(d.schem); return }
+  if (t.id === 'schemparse') { const txt = $('schemtext').value; if (!txt.trim()) return; parseTemplate(txt).then(p => { startDraft(p) }, e => { schemMsg = e.message.startsWith('Unexpected') || e.message.includes('JSON') ? 'That text isn’t a template: copy it with the Template Manager’s Copy button.' : e.message }).then(() => { render(); setTimeout(drawSchem) }); return }
+  if (t.id === 'schemsave') { keepForm(); schemSave(); return }
+  if (d.dcat) { keepForm(); draftCat = d.dcat; render(); setTimeout(drawSchem); return }
+  if (d.dtagrm) { keepForm(); draftTags = draftTags.filter(x => x !== d.dtagrm); render(); setTimeout(drawSchem); return }
+  if (d.dtagadd) { keepForm(); draftTags = [...new Set([...draftTags, d.dtagadd])].slice(0, 12); render(); setTimeout(drawSchem); return }
+  if (d.scat != null) { schemCat = d.scat; render(); return }
+  if (d.stag != null) { schemTag = schemTag === d.stag ? '' : d.stag; render(); return }
+  if (t.id === 'schemedit') { const m = schemSel?.meta; if (m) { schemEdit = true; draftCat = m.cat || 'other'; draftTags = [...(m.tags || [])]; formName = formDesc = null } render(); return }
+  if (t.id === 'schemeditx') { schemEdit = false; render(); return }
+  if (t.id === 'schemupd') { keepForm(); const m = schemSel?.meta; if (m && m.by === me()) { const nm = {...m, name: (formName || m.name).trim().slice(0, 80), desc: (formDesc ?? m.desc ?? '').trim().slice(0, 400), cat: draftCat || 'other', tags: draftTags, at: Date.now()}; schems[m.id] = nm; schemSel = {...schemSel, meta: nm}; write('schem', m.id, nm); schemMsg = 'Details saved.' } schemEdit = false; render(); return }
+  if (t.id === 'schemcancel') { schemDraft = null; schemMsg = ''; render(); return }
+  if (t.id === 'schemrot') { schemRot = (schemRot + 1) % 4; drawSchem(); return }
+  if (t.id === 'schemcopy') { const p = schemDraft || schemSel?.parsed; if (p) navigator.clipboard.writeText(p.text).then(() => { t.textContent = 'Copied! Use Paste in the Template Manager' }, () => { t.textContent = 'Copy failed' }); return }
+  if (t.id === 'schemplan') { const p = schemDraft || schemSel?.parsed; if (!p) return; const pr = newProject(null); pr.name = 'Build: ' + (schemSel?.meta?.name || p.name || 'template'); pr.targets = p.mats.filter(([id]) => idIdx.has(id)).slice(0, 80).map(([id, n]) => [id, n]); saveProject(pr); location.hash = 'planner'; return }
+  if (t.id === 'schemdel') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Click again to delete'; return } const m = schemSel?.meta; if (m) { delete schems[m.id]; write('schem', m.id, null); for (let i = 0; i < m.parts; i++) { if (db && online) db.doc('worlds/' + world() + '/schemparts/' + m.id + '_' + i).delete().catch(() => {}); else delete localParts[m.id + '_' + i] } } schemSel = null; render(); return }
+  if (t.id === 'appbtn') { const dk = AUTO.desktop; const fn = AUTO.state === 'installed' && dk?.install?.open ? dk.install.open : dk?.install?.request; fn?.call(dk.install).then(r => { if (r === 'installed') { AUTO.state = 'installed'; render() } }, e => { AUTO.msg = e.message; render() }); return }
+  if (t.id === 'autoallow') { autoAllow(); return }
+  if (t.id === 'automanage') { AUTO.desktop.permissions.manage().then(autoInit); return }
+  if (t.id === 'autoinstall') { autoInstallScript(); return }
+  if (t.id === 'copyscript') { fetch('fieldbook_sync.js').then(r => r.text()).then(s => navigator.clipboard.writeText(s)).then(() => { t.textContent = 'Copied: save it as kubejs/client_scripts/fieldbook_sync.js' }, () => { t.textContent = 'Copy failed' }); return }
+  if (d.zoom) { if (d.zoom === 'fit') fitZoom(); else setZoom(qz * (d.zoom === 'in' ? 1.25 : 0.8)); return }
+  if (t.id === 'cmdcopy') { const txt = gameCommands().map(c => '/' + c).join('\n'); navigator.clipboard?.writeText(txt).then(() => { t.textContent = 'Copied' }, () => { const ta = t.closest('#syncbox').querySelector('textarea'); ta.select(); t.textContent = 'Press Ctrl+C' }); return }
+  if (d.go != null && +d.go >= 0) { location.hash = 'item-' + d.go; return }
+  if (d.itab) { itab = d.itab; itype = -1; render() }
+  else if (d.itype != null) { itype = +d.itype; render() }
+  else if (d.tagsearch) { e.preventDefault(); q = '#' + d.tagsearch; shown = 240; location.hash = 'items'; render() }
+  else if (d.plan != null) { newProject(+d.plan, 1); location.hash = 'planner' }
+  else if (d.bm != null) { const i = +d.bm; mark('k_' + D.items[i][0], !isDone('k_' + D.items[i][0]), D.items[i][1]) }
+  else if (d.chap) { chap = d.chap; selQ = ''; ls.set('atm10.chap', chap); recenter = true; render() }
+  else if (d.quest) { selQ = selQ === d.quest ? '' : d.quest; render() }
+  else if (d.tier != null) { maTier = +d.tier; render() }
+  else if (d.pickseed) { selSeed = selSeed === d.pickseed ? '' : d.pickseed; render() }
+  else if (d.gdel) setGoal(d.gdel, null);
+  else if (d.expand || d.base) { const p = projects[curProj]; if (!p) return; const id = d.expand || d.base; if (d.expand) { delete p.base[id]; p.expand[id] = 1 } else { delete p.expand[id]; p.base[id] = 1 } saveProject(p); render() }
+  else if (d.trm != null) { const p = projects[curProj]; p.targets.splice(+d.trm, 1); saveProject(p); render() }
+  else if (t.id === 'projnew') { newProject(null); render() }
+  else if (t.id === 'projdel') { const p = projects[curProj]; if (p && t.dataset.sure) { delete projects[p.id]; write('projects', p.id, null); curProj = ''; render() } else { t.dataset.sure = 1; t.textContent = 'Click again to delete' } }
+});
+V.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'aefrom') { aeFrom = t.value; ls.set('atm10.aefrom', aeFrom); render(); return }
+  if (t.id === 'aeq') { const v = t.value.trim().toLowerCase(); let i = -1; for (let k = 0; k < N; k++) if (D.items[k][1].toLowerCase() === v || D.items[k][0] === v) { i = k; if (made[k]) break } if (i >= 0) { aeTarget = D.items[i][0]; ls.set('atm10.aetarget', aeTarget); render() } return }
+  if (t.id === 'aeqty') { aeQty = Math.max(1, Math.min(100000, Math.round(+t.value || 1))); ls.set('atm10.aeqty', String(aeQty)); render(); return }
+  if (t.id === 'aeshow') { aeShowDone = t.checked; render(); return }
+  if (d.pat) { mark(d.pat, t.checked, d.label); return }
+  if (t.id === 'bkfile') { const f = t.files?.[0]; if (f) f.text().then(mergeBackup); return }
+  if (t.id === 'sfmname' || t.id === 'sfmdesc') { sfmSel = sfmFromForm(); return }
+  if (t.id === 'schemtags') { keepForm(); t.value = ''; render(); setTimeout(drawSchem); return }
+  if (t.id === 'schemfile') { const f = t.files?.[0]; if (!f) return; f.text().then(parseTemplate).then(p => { if (!p.name) p.name = f.name.replace(/\.[^.]+$/, ''); startDraft(p) }, e => { schemMsg = e.message.includes('JSON') ? 'That file isn’t a Building Gadgets 2 template.' : e.message }).then(() => { render(); setTimeout(drawSchem) }); return }
+  if (t.id === 'instdir') { instDir = t.value.trim() || instDir; ls.set('atm10.instdir', instDir); AUTO.lastMtime = 0; syncOpen = true; if (AUTO.perm === 'granted') autoStart(); return }
+  if (t.id === 'gamefile') { if (t.files?.length) { syncOpen = true; importGame([...t.files]) } return }
+  if (t.id === 'cmdp') { cmdPlayer = t.value.trim() || '@p'; ls.set('atm10.cmdp', cmdPlayer); syncOpen = true; render(); return }
+  if (t.id === 'modf') { modFilter = t.value; ls.set('atm10.mod', modFilter); shown = 240; render() }
+  else if (t.id === 'onlyr') { onlyRecipes = t.checked; ls.set('atm10.onlyr', onlyRecipes ? '1' : '0'); shown = 240; render() }
+  else if (t.id === 'showoff') { showOff = t.checked; render() }
+  else if (d.ess) mark('e-' + d.ess, t.checked, d.ess + ' essence');
+  else if (d.seedhave) mark(d.seedhave, t.checked, d.label);
+  else if (d.qdone) mark('q_' + d.qdone, t.checked, d.qlabel);
+  else if (d.goal) { const g = goals[d.goal]; if (g) setGoal(g.id, {...g, done: t.checked}) }
+  else if (t.id === 'projsel') { curProj = t.value; ls.set('atm10.proj', curProj); render() }
+  else if (d.choose) { const p = projects[curProj]; p.choice[d.choose] = t.value; saveProject(p); render() }
+  else if (d.opt) { const p = projects[curProj]; p.choice['opt:' + d.opt] = t.value; saveProject(p); render() }
+  else if (d.got) { const p = projects[curProj]; if (t.checked) p.got[d.got] = me(); else delete p.got[d.got]; saveProject(p); render() }
+  else if (d.tq != null) { const p = projects[curProj]; p.targets[+d.tq][1] = Math.max(1, Math.min(1e6, Math.round(+t.value || 1))); saveProject(p); render() }
+  else if (t.id === 'pname') { const p = projects[curProj]; p.name = t.value.trim().slice(0, 60) || 'Plan'; saveProject(p); render() }
+  else if (t.id === 'addq') { const p = projects[curProj]; const i = lower.findIndex((l, k) => D.items[k][1].toLowerCase() === t.value.trim().toLowerCase()); if (i >= 0 && p) { p.targets.push([D.items[i][0], 1]); saveProject(p); render() } }
+});
+let qt = null;
+V.addEventListener('scroll', e => { if (e.target.id === 'sfmcode') { const pre = $('sfmpre'); pre.scrollTop = e.target.scrollTop; pre.scrollLeft = e.target.scrollLeft } }, true);
+V.addEventListener('keydown', e => { if (e.target.id === 'sfmcode' && e.key === 'Tab') { e.preventDefault(); const ta = e.target, a = ta.selectionStart; ta.setRangeText('    ', a, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', {bubbles: true})) } });
+V.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'sfmcode') { const pre = $('sfmpre'); pre.innerHTML = sfmHighlight(t.value); pre.scrollTop = t.scrollTop; sfmSel = sfmFromForm(); clearTimeout(V.sfmT); V.sfmT = setTimeout(() => { const c = sfmCheck(t.value), box = V.querySelector('.sfmchk'); if (box) box.innerHTML = c.warn.map(w => `<p class="sm">⚠ ${esc(w)}</p>`).join('') + (c.warn.length ? '' : '<p class="sm">✓ Structure looks fine.</p>') + (c.labels.length ? `<p class="sm">Labels to set with the Label Gun: ${c.labels.map(l => `<span class="tag">${esc(l)}</span>`).join(' ')}</p>` : '') }, 300); return }
+  if (t.id === 'crq') { crQ = t.value; crShown = 60; render(); return }
+  if (t.id === 'aeq') { const v = t.value.trim().toLowerCase(); if (v.length < 2) return; const out = []; for (let i = 0; i < N && out.length < 30; i++) if (!(D.items[i][3] & 3) && lower[i].includes(v) && made[i]) out.push(i); $('aelist').innerHTML = out.map(i => `<option value="${esc(D.items[i][1])}">${esc(D.items[i][0])}</option>`).join(''); return }
+  if (t.id === 'sfmq') { sfmQ = t.value; render(); return }
+  if (t.id === 'schemq') { schemQ = t.value; render(); return }
+  if (t.id === 'q') { q = t.value; ls.set('atm10.q', q); clearTimeout(qt); qt = setTimeout(() => { shown = 240; lastRes = searchItems(q); $('cnt').textContent = fmt(lastRes.length) + ' items'; $('igrid').innerHTML = gridCells(0, shown) }, 160) }
+  if (t.id === 'addq') { const v = t.value.trim().toLowerCase(); if (v.length < 2) return; const out = []; for (let i = 0; i < N && out.length < 30; i++) if (!(D.items[i][3] & 2) && lower[i].includes(v) && made[i]) out.push(i); $('addl').innerHTML = out.map(i => `<option value="${esc(D.items[i][1])}">${esc(D.items[i][0])}</option>`).join('') }
+});
+V.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'aiform') { const q = $('aiin').value.trim(); if (q && !aiBusy) aiAsk(q); return } const t = $('gt').value.trim(); if (!t) return; const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); setGoal(id, {id, text: t, by: me(), at: Date.now(), done: false}) });
+$('gsearch').addEventListener('keydown', e => { if (e.key === 'Enter') { q = e.target.value; ls.set('atm10.q', q); shown = 240; e.target.value = ''; if (location.hash !== '#items') location.hash = 'items'; else render() } });
+nickEl.addEventListener('change', () => ls.set('atm10.nick', nickEl.value.trim()));
+worldEl.addEventListener('change', () => { worldEl.value = world(); ls.set('atm10.world', world()); connect() });
+// tooltip + tag cycling
+const tip = $('tip');
+document.addEventListener('pointerover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return } tip.innerHTML = esc(t.dataset.tip) + (t.dataset.tip2 ? `<small>${esc(t.dataset.tip2)}</small>` : ''); tip.style.display = 'block' });
+document.addEventListener('pointermove', e => { if (tip.style.display === 'block') { tip.style.left = Math.min(innerWidth - 330, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px' } });
+setInterval(() => { cycTick++; document.querySelectorAll('[data-cyc]').forEach(el => { const o = el.dataset.cyc.split(','); const i = +o[cycTick % o.length]; el.dataset.go = i; const ic = el.querySelector('.ic'); if (ic) ic.outerHTML = icon(i) }) }, 1300);
+
+// ---------------- boot
+(async () => {
+  try { D = await fetchJSON('data.json', 'Recipes and items') }
+  catch (e) { $('view').innerHTML = `<div class="loading"><h2>Couldn't load the pack data</h2><p class="sm">${esc(e.message)}</p></div>`; return }
+  index();
+  $('stats').textContent = `${fmt(N)} items · ${fmt(D.recipes.length)} recipes · ${D.mods.length} mods · from HMG's ATM10 instance`;
+  loadLocal(); render();
+  autoInit();
+  try { db = await window.claude?.use?.('db') } catch { db = null }
+  if (db) { connect(); subPubs() } else setSync('off', HOSTED ? 'Saved in this browser' : 'Not synced · this device only');
+})();
+}
+</script>
+</body>
+</html>

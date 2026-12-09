@@ -898,8 +898,63 @@ function blockItem(name, props) {
   id = fix[id] || id.replace(/^minecraft:potted_/, 'minecraft:');
   return {id, n: props?.type === 'double' ? 2 : 1};
 }
+// Minecraft SNBT text (what Building Gadgets 2's Copy button stores inside statePosArrayList)
+function parseSnbt(s) {
+  let i = 0; const n = s.length;
+  const ws = () => { while (i < n && /[\s,]/.test(s[i])) i++ };
+  const str = () => { const q = s[i++]; let o = ''; while (i < n && s[i] !== q) { if (s[i] === '\\') { o += s[i + 1]; i += 2 } else o += s[i++] } i++; return o };
+  const bare = () => { const st = i; while (i < n && !/[\s,:\]}]/.test(s[i])) i++; return s.slice(st, i) };
+  const val = () => {
+    ws(); const c = s[i];
+    if (c === '{') { i++; const o = {}; for (;;) { ws(); if (s[i] === '}') { i++; return o } const k = s[i] === '"' || s[i] === "'" ? str() : bare(); ws(); i++; o[k] = val() } }
+    if (c === '[') {
+      i++;
+      if (/^[BIL];/.test(s.slice(i, i + 2))) { // typed number array: parse fast
+        i += 2; const end = s.indexOf(']', i); const body = s.slice(i, end); i = end + 1;
+        return body.trim() ? body.split(',').map(x => Number(x.trim().replace(/[bBlL]$/, ''))) : [];
+      }
+      const a = []; for (;;) { ws(); if (s[i] === ']') { i++; return a } a.push(val()) }
+    }
+    if (c === '"' || c === "'") return str();
+    const b = bare();
+    if (b === 'true') return true; if (b === 'false') return false;
+    const m = /^(-?\d+(?:\.\d+)?(?:[eE]-?\d+)?)[bBsSlLfFdD]?$/.exec(b);
+    return m ? Number(m[1]) : b;
+  };
+  return val();
+}
+function readPos(p) { if (Array.isArray(p)) return p.map(Number); if (p && typeof p === 'object') return [Number(p.X ?? p.x ?? 0), Number(p.Y ?? p.y ?? 0), Number(p.Z ?? p.z ?? 0)]; return [0, 0, 0] }
+// the Template Manager's Copy format: {"name", "statePosArrayList": "<SNBT>", "requiredItems": {...}}
+function parseCopyFormat(j) {
+  const nbt = parseSnbt(j.statePosArrayList);
+  const pal = (nbt.blockstatemap || []).map(st => ({name: st.Name || 'minecraft:air', props: st.Properties || {}}));
+  const list = nbt.statelist || [];
+  const a = readPos(nbt.startpos), b = readPos(nbt.endpos);
+  const min = [0, 1, 2].map(k => Math.min(a[k], b[k])), max = [0, 1, 2].map(k => Math.max(a[k], b[k]));
+  const sx = max[0] - min[0] + 1, sy = max[1] - min[1] + 1, sz = max[2] - min[2] + 1;
+  const blocks = [], mats = new Map();
+  for (let idx = 0; idx < list.length; idx++) {
+    const st = pal[list[idx]]; if (!st) continue;
+    const it = blockItem(st.name, st.props); if (!it) continue;
+    // Minecraft walks a box x fastest, then y, then z
+    const x = idx % sx, y = Math.floor(idx / sx) % sy, z = Math.floor(idx / (sx * sy));
+    blocks.push([x, y, z, it.id]); mats.set(it.id, (mats.get(it.id) || 0) + it.n);
+  }
+  if (!blocks.length) throw new Error('The template decoded but has no blocks.');
+  let matList = [...mats].sort((p, q) => q[1] - p[1]);
+  if (j.requiredItems && typeof j.requiredItems === 'object' && Object.keys(j.requiredItems).length) {
+    // the mod's own material list is the most accurate (doors, beds, double slabs…); keys may carry a "modid:" prefix of the creator mod
+    const req = new Map();
+    // keys look like "mod:Reference{ResourceKey[minecraft:item / mod:item]=mod:item}": take the id after "="
+    for (const [k, v] of Object.entries(j.requiredItems)) { const id = (k.match(/=\s*([a-z0-9_.-]+:[a-z0-9_.\/-]+)\s*\}?\s*$/) || k.match(/item\s*\/\s*([a-z0-9_.-]+:[a-z0-9_.\/-]+)\]/) || k.match(/^[a-z0-9_.-]+:[a-z0-9_.\/-]+$/) || [, k])[1]; req.set(id, (req.get(id) || 0) + Number(v || 0)) }
+    if ([...req.keys()].some(id => idIdx.has(id))) matList = [...req].filter(([, v]) => v > 0).sort((p, q) => q[1] - p[1]);
+  }
+  return {name: String(j.name || '').slice(0, 80), size: [sx, sy, sz], blocks, mats: matList};
+}
 async function parseTemplate(text) {
-  const j = JSON.parse(text.trim());
+  let j;
+  try { j = JSON.parse(text.trim()) } catch { throw new Error('That text isn’t a template: copy it with the Template Manager’s Copy button and paste all of it.') }
+  if (j && typeof j.statePosArrayList === 'string') return {...parseCopyFormat(j), text: text.trim()};
   if (!j || typeof j.body !== 'string') throw new Error('This isn’t a Building Gadgets 2 template: copy it with the Template Manager’s Copy button.');
   const root = readNbt(await gunzip(b64bytes(j.body)));
   const pos = root.pos || [], data = root.data || [];

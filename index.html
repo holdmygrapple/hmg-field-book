@@ -127,6 +127,8 @@ span.ttag{cursor:default;min-height:22px;padding:0 8px;font-size:12px}
 .heat{display:inline-block;padding:1px 8px;border-radius:999px;background:#f97316;color:#fff;font:600 12px Rubik}.heat.sup{background:#38bdf8}
 .build p{max-width:72ch}
 .credit{text-align:center;padding:24px 16px 40px;color:var(--mute);font-size:13px;border-top:2px solid var(--line)}
+#acctdlg{border:2px solid #000;border-radius:14px;background:var(--panel);color:var(--ink);padding:18px;width:min(420px,92vw)}#acctdlg::backdrop{background:rgba(0,0,0,.55)}
+.fl{display:grid;gap:4px;margin-top:10px;font-size:14px}.err{color:#ef4444;font-weight:600}
 .aibox{margin-top:14px;background:var(--panel2)}
 .ailog{display:grid;gap:8px;max-height:460px;overflow:auto;margin-top:8px}
 .aimsg{padding:10px 12px;border-radius:10px;line-height:1.5;font-size:15px;max-width:100%}
@@ -176,6 +178,7 @@ span.ttag{cursor:default;min-height:22px;padding:0 8px;font-size:12px}
     <label>Your name<input id="nick" maxlength="20" placeholder="Steve" autocomplete="nickname"></label>
     <label>World code<input id="world" maxlength="24" placeholder="main"></label>
     <span id="sync" class="pill off"><i></i><span>This device only</span></span>
+    <span id="acct"></span>
   </div>
 </header>
 <nav id="tabs"><a href="#items">Items</a><a href="#planner">Crafting planner</a><a href="#quests">Quest book</a><a href="#mystical">Mystical Agriculture</a><a href="#ae2">AE2</a><a href="#create">Create</a><a href="#sfm">SFM scripts</a><a href="#schematics">Schematics</a><a href="#team">Team</a></nav>
@@ -255,7 +258,8 @@ let db = null, online = false, marks = {}, goals = {}, projects = {}, unsubs = [
 const nickEl = $('nick'), worldEl = $('world');
 nickEl.value = ls.get('atm10.nick', ''); worldEl.value = ls.get('atm10.world', 'main');
 const world = () => slugify(worldEl.value) || 'main';
-const me = () => nickEl.value.trim() || 'Someone';
+let acctName = '';
+const me = () => acctName || nickEl.value.trim() || 'Someone';
 const HOSTED = !window.claude;  // opened on a normal web host: Claude-only features hide, progress saves in this browser
 function setSync(cls, txt) { const p = $('sync'); p.className = 'pill ' + cls; p.lastElementChild.textContent = txt }
 function loadLocal() { const o = lsj('atm10.local.' + world(), {}); marks = o.marks || {}; goals = o.goals || {}; projects = o.projects || {}; sfms = o.sfms || {}; schems = o.schems || {}; localParts = o.parts || {} }
@@ -1265,8 +1269,79 @@ function crMachines() {
 }
 
 // ---------------- team
+// ---- accounts for the hosted (GitHub) version: username + password, no email, via Firebase
+// The page turns accounts on only when firebase-config.js sets window.HMG_FIREBASE.
+const FB_VER = '10.12.2', ACCT_DOMAIN = 'players.hmg-field-book.invalid';
+let fbAuth = null, acctMsg = '', acctOpen = false, acctMode = 'in', acctLast = '';
+const loadScript = src => new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc) });
+function fsAdapter(fdb) {
+  return {
+    doc: path => { const r = fdb.doc(path); return {set: v => r.set(v), delete: () => r.delete(), get: async () => { const sn = await r.get(); return {exists: sn.exists, data: () => sn.data()} }} },
+    collection: path => ({onSnapshot: (cb, err) => fdb.collection(path).onSnapshot(sn => cb({docs: sn.docs.map(d => ({id: d.id, data: () => d.data()}))}), err)})
+  };
+}
+async function accountsInit() {
+  setSync('off', 'Saved in this browser');
+  try { await loadScript('firebase-config.js') } catch {}
+  const cfg = window.HMG_FIREBASE;
+  if (!cfg || !cfg.apiKey) { acctRender(); return }
+  try {
+    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`);
+    firebase.initializeApp(cfg);
+    fbAuth = firebase.auth();
+    const fdb = firebase.firestore();
+    fbAuth.onAuthStateChanged(u => {
+      unsubs.forEach(x => { try { x() } catch {} }); unsubs = []; try { pubUnsub?.() } catch {} pubUnsub = null;
+      if (u) { acctName = u.displayName || u.email.split('@')[0]; nickEl.value = acctName; nickEl.disabled = true; db = fsAdapter(fdb); connect(); subPubs() }
+      else { acctName = ''; nickEl.disabled = false; nickEl.value = ls.get('atm10.nick', ''); db = null; online = false; loadLocal(); setSync('off', 'Saved in this browser'); render() }
+      acctRender();
+    });
+  } catch (e) { acctMsg = 'Accounts are unavailable right now.'; acctRender() }
+}
+function acctRender() {
+  const el = $('acct'); if (!el) return;
+  if (!fbAuth) { el.innerHTML = ''; return }
+  const u = fbAuth.currentUser;
+  el.innerHTML = u ? `<span class="pill on" style="gap:8px"><i></i>${esc(acctName)}<button class="sm" id="acctout" style="min-height:26px;padding:0 8px">Sign out</button></span>` : `<button class="sm pri" id="acctbtn">Sign in / create account</button>`;
+  let dlg = $('acctdlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'acctdlg'; document.body.appendChild(dlg) }
+  dlg.innerHTML = `<form id="acctform" method="dialog"><h3>${acctMode === 'up' ? 'Create an account' : 'Sign in'}</h3>
+    <p class="sm">Just a username and password: no email. Your progress and team worlds are saved to your account, on any device.</p>
+    <label class="fl">Username<input id="acctuser" value="${esc(acctLast)}" autocomplete="username" maxlength="20" required pattern="[A-Za-z0-9_]{3,20}" title="3-20 letters, numbers or _"></label>
+    <label class="fl">Password<input id="acctpass" type="password" autocomplete="${acctMode === 'up' ? 'new-password' : 'current-password'}" minlength="6" required></label>
+    ${acctMode === 'up' ? '<p class="sm"><b>Write your password down:</b> without an email there is no way to reset it.</p>' : ''}
+    ${acctMsg ? `<p class="err">${esc(acctMsg)}</p>` : ''}
+    <div class="row" style="margin-top:10px"><button class="pri" id="acctgo">${acctMode === 'up' ? 'Create account' : 'Sign in'}</button><button type="button" id="acctswap">${acctMode === 'up' ? 'I have an account' : 'New here? Create account'}</button><button type="button" id="acctclose">Cancel</button></div></form>`;
+  if (acctOpen && !dlg.open) dlg.showModal(); if (!acctOpen && dlg.open) dlg.close();
+}
+async function acctSubmit() {
+  const user = $('acctuser').value.trim().toLowerCase(), pass = $('acctpass').value;
+  acctLast = user;
+  if (!/^[a-z0-9_]{3,20}$/.test(user)) { acctMsg = 'Usernames are 3-20 letters, numbers or _.'; acctRender(); return }
+  const email = user + '@' + ACCT_DOMAIN;
+  acctMsg = '';
+  try {
+    if (acctMode === 'up') { const c = await fbAuth.createUserWithEmailAndPassword(email, pass); await c.user.updateProfile({displayName: user}); await c.user.getIdToken(true); acctName = user; nickEl.value = user }
+    else await fbAuth.signInWithEmailAndPassword(email, pass);
+    acctOpen = false; acctRender(); render();
+  } catch (e) {
+    const c = e?.code || '';
+    acctMsg = c.includes('email-already-in-use') ? 'That username is taken.' : c.includes('weak-password') ? 'Use at least 6 characters.' : (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-login')) ? 'Wrong username or password.' : c.includes('too-many-requests') ? 'Too many tries. Wait a minute and try again.' : c.includes('operation-not-allowed') ? 'Accounts aren\u2019t switched on yet (Email/Password sign-in in Firebase).' : 'Couldn\u2019t sign in: ' + (e?.message || c);
+    acctRender();
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'acctbtn') { acctOpen = true; acctMode = 'in'; acctMsg = ''; acctRender() }
+  else if (t.id === 'acctout') fbAuth?.signOut();
+  else if (t.id === 'acctswap') { acctMode = acctMode === 'up' ? 'in' : 'up'; acctMsg = ''; acctRender() }
+  else if (t.id === 'acctclose') { acctOpen = false; acctRender() }
+});
+document.addEventListener('submit', e => { if (e.target.id === 'acctform') { e.preventDefault(); acctSubmit() } });
+
 // ---- progress backup: export to a file / text, import merges (newest change wins)
 let backupMsg = '';
+function localHasData() { const o = lsj('atm10.local.' + world(), {}); return ['marks', 'goals', 'projects', 'sfms', 'schems'].some(k => o[k] && Object.keys(o[k]).length) }
 function backupData() { return JSON.stringify({app: 'hmg-field-book', v: 1, world: world(), at: Date.now(), marks, goals, projects, sfms, schems, parts: localParts}) }
 function backupHtml() {
   return `<div class="card" style="margin-bottom:14px"><h3>Export &amp; import progress</h3><p class="sm">A progress file holds quest ticks, seeds, bookmarks, goals, crafting plans, SFM scripts and schematics. Importing merges it into this world, keeping whichever change is newer.</p>
@@ -1291,7 +1366,7 @@ function vTeam() {
   const bms = Object.values(marks).filter(m => m.done && m.id.startsWith('k_')).map(m => [idIdx.get(m.id.slice(2)), m]).filter(x => x[0] != null);
   const feed = [...Object.values(marks).filter(m => m.done), ...Object.values(goals).map(g => ({by: g.by, at: g.at, label: 'added goal: ' + g.text, goal: 1})), ...Object.values(projects).map(p => ({by: p.by, at: p.at, label: 'updated plan: ' + p.name, goal: 1}))].sort((a, b) => b.at - a.at).slice(0, 25);
   const qd = Object.keys(marks).filter(k => k.startsWith('q_') && marks[k].done).length, qt = Q ? Q.reduce((a, c) => a + c.quests.length, 0) : 4893;
-  return `<h2>Team</h2><p class="lede">${HOSTED ? `This copy saves everything in your browser under world “${esc(world())}”. To share progress with friends, export it below and send them the file; they import it and it merges with theirs.` : `Everyone on world code “${esc(world())}” shares quest ticks, seeds, bookmarks, plans and goals. Share this page with friends as <b>Contributor</b> from its Share menu on claude.ai so they can tick things too.`}</p>
+  return `<h2>Team</h2><p class="lede">${HOSTED && db ? `Signed in as <b>${esc(acctName)}</b>. Everyone signed in on world code “${esc(world())}” shares quest ticks, seeds, bookmarks, plans and goals. Pick a private code for solo progress, or tell friends your code to team up.${localHasData() ? ' <button class="sm" id="bkupload">Copy this browser\u2019s saved progress into this world</button>' : ''}` : HOSTED ? `This copy saves everything in your browser under world “${esc(world())}”.${fbAuth ? ' <b>Sign in</b> (top right) to save to an account and share a world with friends.' : ''} You can also export progress below and send friends the file; importing merges it with theirs.` : `Everyone on world code “${esc(world())}” shares quest ticks, seeds, bookmarks, plans and goals. Share this page with friends as <b>Contributor</b> from its Share menu on claude.ai so they can tick things too.`}</p>
   ${backupHtml()}
   <div class="cols"><div class="card"><h3>Quest progress</h3><p class="sm">${qd} of ${qt} quests done</p><div class="bar"><i style="width:${100 * qd / qt}%"></i></div>
   <h3 style="margin-top:18px">Goals</h3><form id="gf" class="tools" style="margin-top:8px"><input id="gt" maxlength="140" placeholder="e.g. Automate allthemodium ingots" aria-label="New goal" style="flex:1"><button>Add</button></form>
@@ -1344,6 +1419,7 @@ V.addEventListener('click', e => {
   // SFM
   if (t.id === 'bkdown') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backupData()], {type: 'application/json'})); a.download = 'hmg-field-book-' + world() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return }
   if (t.id === 'bkcopy') { navigator.clipboard.writeText(backupData()).then(() => { t.textContent = 'Copied: paste it to a friend' }, () => { t.textContent = 'Copy failed' }); return }
+  if (t.id === 'bkupload') { const o = lsj('atm10.local.' + world(), {}); mergeBackup(JSON.stringify({app: 'hmg-field-book', v: 1, world: world(), ...o})); return }
   if (t.id === 'bkpaste') { mergeBackup($('bktext').value); return }
   if (d.crtab) { crTab = d.crtab; ls.set('atm10.crtab', crTab); render(); return }
   if (d.crjump != null) { e.preventDefault(); $('crg' + d.crjump)?.scrollIntoView({behavior: 'smooth'}); return }
@@ -1466,8 +1542,9 @@ setInterval(() => { cycTick++; document.querySelectorAll('[data-cyc]').forEach(e
   $('stats').textContent = `${fmt(N)} items · ${fmt(D.recipes.length)} recipes · ${D.mods.length} mods · from HMG's ATM10 instance`;
   loadLocal(); render();
   autoInit();
+  if (HOSTED) { accountsInit(); return }
   try { db = await window.claude?.use?.('db') } catch { db = null }
-  if (db) { connect(); subPubs() } else setSync('off', HOSTED ? 'Saved in this browser' : 'Not synced · this device only');
+  if (db) { connect(); subPubs() } else setSync('off', 'Not synced · this device only');
 })();
 }
 </script>
